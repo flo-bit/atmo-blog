@@ -126,6 +126,10 @@ many after a week, to keep the place it had when new (`src/lib/hot.ts`). Each ac
 once per post. Left out: publications with `preferences.showInDiscover: false`, Blento
 publications, bridged accounts, and posts without a recommendation.
 
+The ranking is worked out at most once an hour and kept in the index database (`blog_hot`), so
+a new recommendation can take up to an hour to move a post. Scheduled ingestion refreshes it;
+without that, the first request after the hour does.
+
 ## Records
 
 **Publication** — `site.standard.publication`, with

@@ -2,7 +2,7 @@ import { Contrail, createIngestEvent, ingestRecords, recordTimeUs } from '@atmo-
 import { createSqliteDatabase } from '@atmo-dev/contrail/sqlite';
 import { describe, expect, it } from 'vitest';
 import config, { discoverSource } from '../../contrail.config.js';
-import { hotUris } from './hot.js';
+import { hotRanking, hotUris } from './hot.js';
 
 const DOC = 'site.standard.document';
 const PUB = 'site.standard.publication';
@@ -172,5 +172,13 @@ describe('blog index', () => {
 		const rkeys = (await hotUris(db, contrail.config, now)).map((uri) => uri.split('/')[2]);
 		// 6 recommendations after a week (6 / 9^1.5) still beat 1 after a day (1 / 3^1.5).
 		expect(rkeys).toEqual([did('loved'), did('fresh')]);
+
+		// Served from the stored ranking for an hour, then worked out again.
+		const at = now / 1000;
+		const minutes = (count: number) => at + count * 60_000;
+		expect(await hotRanking(db, contrail.config, at)).toHaveLength(2);
+		await ingestRecords(db, [recommend('none', 'a')], contrail.config);
+		expect(await hotRanking(db, contrail.config, minutes(59))).toHaveLength(2);
+		expect(await hotRanking(db, contrail.config, minutes(61))).toHaveLength(3);
 	});
 });

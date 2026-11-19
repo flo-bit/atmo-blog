@@ -1,6 +1,6 @@
 import { PUBLICATION_COLLECTION, parseAnyPublication } from '@atmo-dev/kit/articles-data';
 import { getServingSourcePosition } from '@atmo-dev/contrail';
-import { hotUris } from './contrail/hot.js';
+import { hotRanking } from './contrail/hot.js';
 import { queryIndex } from './contrail/records.js';
 import { index } from './contrail/runtime.js';
 import { inlineFor, listed } from './publication.js';
@@ -14,7 +14,7 @@ export async function hotPosts(viewer: Parameters<typeof inlineFor>[1], page = 1
 	const { db, contrail } = await index();
 	// A partial export may have documents but no publications yet.
 	if (!(await getServingSourcePosition(db))) return { posts: [], indexing: true };
-	const ranked = await hotUris(db, contrail.config, Date.now() * 1000);
+	const ranked = await hotRanking(db, contrail.config);
 	const start = (page - 1) * limit;
 	const order = ranked.slice(start, start + limit);
 	const next = ranked.length > start + limit ? page + 1 : undefined;

@@ -2,6 +2,7 @@ import { Contrail, getServingSourcePosition, MAX_NOTIFY_URIS } from '@atmo-dev/c
 import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import config from '../../contrail.config.js';
+import { hotRanking } from './hot.js';
 import { lexicons } from '../../../../lexicons/generated/index.js';
 
 const contrail = new Contrail({ ...config, lexicons });
@@ -46,4 +47,8 @@ export async function ingest(db: D1Database) {
 	// Starting at the live head would silently skip historical records.
 	if (!(await getServingSourcePosition(db))) throw new Error('Backfill the blog index first');
 	await index.ingest({ maxDrainMs: 20_000, maxCandidates: 250 }, db);
+	// Keeps Discover's ranking fresh here, so that readers rarely wait for it.
+	await hotRanking(db, index.config).catch((cause) =>
+		console.error('[blog index] Ranking failed', cause)
+	);
 }
