@@ -133,7 +133,7 @@
 
 {#snippet image({ src, alt, aspectRatio, caption: text }: Of<Shared['image']>)}
 	<figure>
-		{@render picture({ src, alt, aspectRatio }, 'mx-auto h-auto max-w-full rounded-md')}
+		{@render picture({ src, alt, aspectRatio }, 'mx-auto h-auto max-h-[90dvh] max-w-full rounded-md')}
 		{#if text}<figcaption class={captionClass}>{text}</figcaption>{/if}
 	</figure>
 {/snippet}
