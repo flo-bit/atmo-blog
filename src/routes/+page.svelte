@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '@atmo-dev/kit';
 	import growth from '#lib/assets/growth.svg';
+	import RecentPosts from '#lib/components/RecentPosts.svelte';
 	import { profilePath } from '#lib/site.js';
 	import { newPost } from '#lib/ui.svelte.js';
 
@@ -32,4 +33,8 @@
 			</Button>
 		{/if}
 	</div>
+	{#if data.posts.length}
+		<div class="mt-24 text-left"><RecentPosts posts={data.posts} /></div>
+		<Button variant="secondary" class="mt-2" href="/discover">More posts</Button>
+	{/if}
 </div>

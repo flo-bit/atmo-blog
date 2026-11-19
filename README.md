@@ -47,9 +47,12 @@ Leave `ORIGIN` empty locally. KV and D1 live in `.wrangler/state/`.
 > are published, bump the dependencies and switch back with `pnpm kit:registry`.
 
 ```sh
-pnpm backfill        # backfill.atmo.tools → local D1, resumable; may take a while
+pnpm backfill        # backfill.atmo.tools → local D1, resumable
 pnpm dev             # restart if the server was running before DB was added
 ```
+
+The backfill took 58 minutes in November 2026 and left a 2.8 GB database: about 563,000 posts,
+19,000 publications, 19,000 subscriptions and 9,000 recommendations.
 
 `pnpm backfill` needs a fresh or interrupted index. It does not use production storage or crawl
 PDSes. The export still sends documents with plain web URLs in `site`, but they are discarded
@@ -60,7 +63,9 @@ Discover also honors `preferences.showInDiscover: false`; that flag does not cha
 Vite dev doesn't run scheduled ingestion. To catch up locally, set a private `CRON_SECRET` in
 `.env`, restart, then send `POST /api/cron` with that value in `X-Cron-Secret` and
 `Content-Type: application/json`. Changes go into the same local index. The bootstrap's
-checkpoint must still be in Jetstream's retention window. To reseed, preserve OAuth KV and back
+checkpoint must still be in Jetstream's retention window. Each request reads at most 250 records
+or 20 seconds of the stream, so repeat it until one runs the full 20 seconds; after a fresh
+backfill that is a few hundred requests. To reseed, preserve OAuth KV and back
 up or move only the local D1 state before starting a fresh index.
 
 After changing `src/lib/contrail.config.ts` or a Lexicon, run `pnpm contrail:generate` and commit
@@ -68,6 +73,16 @@ the generated Lexicons and types. `pnpm contrail:check` detects contract drift.
 
 Signing in uses real accounts and writes real records. Records made in development also name
 `https://atmo.blog` as their address (see below), so use a test account.
+
+To run the built Worker, with the same local index and the cron handler:
+
+```sh
+pnpm build
+pnpm exec wrangler dev --ip 127.0.0.1 --port 5540 --local --test-scheduled
+curl 'http://127.0.0.1:5540/__scheduled?cron=*+*+*+*+*'    # one ingestion run
+```
+
+Signing in does not work there: a build needs a public `ORIGIN`. Use `pnpm dev` for that.
 
 ## Checks
 
@@ -82,7 +97,7 @@ pnpm build
 
 | Route                                                                     | Shows                                           |
 | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| `/`                                                                       | Landing page                                    |
+| `/`                                                                       | Landing page, with the five latest posts        |
 | `/discover`                                                               | Latest eligible blog posts                      |
 | `/profile/{actor}`                                                        | An account's blogs, or its only one             |
 | `/profile/{actor}/publication/{rkey}`                                     | A publication and all its posts                 |
@@ -232,4 +247,8 @@ Not deployed. Before the first deployment:
   take until the next successful ingestion run to appear or disappear.
 - The image route serves any account's image blobs (PNG, JPEG, WebP, GIF, AVIF, up to 2 MB),
   sandboxed and cached.
-- Signed-in flows were tested against a mock server, not yet with a real account.
+- Signed-in flows (publishing, editing, deleting, recommending, subscribing, reading posts from
+  other sites here) were tested with a real account under `pnpm dev` only. Announcing on
+  Bluesky and the author's `inline` setting were not.
+- Posts dated in the future are listed by when they were first seen, so their place in a list
+  does not match the date shown on them.

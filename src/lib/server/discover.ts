@@ -8,12 +8,16 @@ import { loadActor, publicationPost } from './repo.js';
 
 const site = (value: unknown) => (value as { site?: string } | null)?.site;
 
-export async function recentPosts(viewer: Parameters<typeof inlineFor>[1], cursor?: string) {
+export async function recentPosts(
+	viewer: Parameters<typeof inlineFor>[1],
+	cursor?: string,
+	limit = 24
+) {
 	const { db, contrail } = await index();
 	// A partial export may have documents but no publications yet.
 	if (!(await getServingSourcePosition(db))) return { posts: [], indexing: true };
 	const source = await discoverSource(db, new URLSearchParams(), contrail.config);
-	const page = await queryIndex('document', { limit: 24, cursor, source });
+	const page = await queryIndex('document', { limit, cursor, source });
 	const uris = [...new Set(page.records.flatMap(({ value }) => site(value) ?? []))];
 	if (!uris.length) return { posts: [], cursor: page.cursor, indexing: false };
 	const publications = (

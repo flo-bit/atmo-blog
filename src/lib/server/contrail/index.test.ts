@@ -1,4 +1,4 @@
-import { Contrail, createIngestEvent, ingestRecords } from '@atmo-dev/contrail';
+import { Contrail, createIngestEvent, ingestRecords, recordTimeUs } from '@atmo-dev/contrail';
 import { createSqliteDatabase } from '@atmo-dev/contrail/sqlite';
 import { describe, expect, it } from 'vitest';
 import config, { discoverSource } from '../../contrail.config.js';
@@ -17,7 +17,8 @@ function put(actor: string, collection: string, rkey: string, value: Record<stri
 		operation: 'create',
 		cid: `cid-${actor}-${rkey}`,
 		value,
-		timeUs: now
+		// As ingestion dates a record: by its own time field, never later than when it was seen.
+		timeUs: recordTimeUs(value, collection, config, now)
 	});
 }
 
@@ -61,8 +62,8 @@ describe('blog index', () => {
 				publication('optout', false),
 				publication('pds'),
 				publication('handle'),
-				document('normal', 'older', 12),
-				document('normal', 'newer', 13),
+				document('normal', 'a-older', 12),
+				document('normal', 'b-newer', 13),
 				document('optout', 'hidden', 14),
 				document('pds', 'bridged-pds', 14),
 				document('handle', 'bridged-handle', 14),
@@ -86,11 +87,53 @@ describe('blog index', () => {
 			.run();
 		const source = await discoverSource(db, new URLSearchParams(), contrail.config);
 		const first = await contrail.query('document', { limit: 1, source });
-		expect(first.records.map((record) => record.rkey)).toEqual(['newer']);
+		expect(first.records.map((record) => record.rkey)).toEqual(['b-newer']);
 		expect(first.cursor).toBeTruthy();
 		const next = await contrail.query('document', { limit: 1, source, cursor: first.cursor });
-		expect(next.records.map((record) => record.rkey)).toEqual(['older']);
+		expect(next.records.map((record) => record.rkey)).toEqual(['a-older']);
 		// Hidden from Discover, not taken down from its direct publication page.
 		expect((await contrail.query('document', { did: did('optout') })).records).toHaveLength(1);
+	});
+
+	it('counts and pages one publication, and follows a post being written and deleted', async () => {
+		const { db, contrail } = await setup();
+		const other = `at://${did('normal')}/${PUB}/other`;
+		await ingestRecords(
+			db,
+			[
+				publication('normal'),
+				document('normal', 'first', 12),
+				document('normal', 'second', 13),
+				document('normal', 'elsewhere', 14, other)
+			],
+			contrail.config
+		);
+		const count = async () =>
+			(await contrail.query(PUB, { did: did('normal') })).records[0].counts?.document;
+		expect(await count()).toBe(2);
+
+		const page = { did: did('normal'), filters: { site: blog('normal') }, limit: 1 };
+		const first = await contrail.query('document', page);
+		expect(first.records.map((record) => record.rkey)).toEqual(['second']);
+		const next = await contrail.query('document', { ...page, cursor: first.cursor });
+		expect(next.records.map((record) => record.rkey)).toEqual(['first']);
+
+		await ingestRecords(db, [document('normal', 'third', 15)], contrail.config);
+		expect(await count()).toBe(3);
+		await ingestRecords(
+			db,
+			[
+				createIngestEvent({
+					did: did('normal'),
+					collection: DOC,
+					rkey: 'third',
+					operation: 'delete',
+					timeUs: now + 1
+				})
+			],
+			contrail.config
+		);
+		expect(await count()).toBe(2);
+		expect((await contrail.query('document', page)).records[0].rkey).toBe('second');
 	});
 });

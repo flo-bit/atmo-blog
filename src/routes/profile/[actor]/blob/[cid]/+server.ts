@@ -17,7 +17,9 @@ export const GET: RequestHandler = async ({ params, platform, request }) => {
 	url.searchParams.set('did', actor.did);
 	url.searchParams.set('cid', params.cid);
 	const upstream = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
-	if (!upstream?.ok || !upstream.body) error(upstream?.status === 404 ? 404 : 502, 'Not found');
+	// Servers answer 400 as well as 404 for a blob they do not have.
+	const missing = upstream?.status === 400 || upstream?.status === 404;
+	if (!upstream?.ok || !upstream.body) error(missing ? 404 : 502, 'Not found');
 
 	// Only images, and never as a page: this is the site's own origin.
 	const type = upstream.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
