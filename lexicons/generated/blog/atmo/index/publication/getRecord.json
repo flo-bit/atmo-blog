@@ -1,0 +1,258 @@
+{
+  "lexicon": 1,
+  "id": "blog.atmo.index.publication.getRecord",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Get a site.standard.publication record by AT URI",
+      "parameters": {
+        "type": "params",
+        "required": [
+          "uri"
+        ],
+        "properties": {
+          "uri": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "AT URI of the record"
+          },
+          "profiles": {
+            "type": "boolean",
+            "description": "Include indexed profile and identity information"
+          },
+          "hydrateDocuments": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of documents records to embed"
+          },
+          "hydrateSubscriptions": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Number of subscriptions records to embed"
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "uri",
+            "value",
+            "did",
+            "collection",
+            "rkey",
+            "time_us"
+          ],
+          "properties": {
+            "uri": {
+              "type": "string",
+              "format": "at-uri"
+            },
+            "cid": {
+              "type": "string",
+              "format": "cid"
+            },
+            "value": {
+              "type": "ref",
+              "ref": "site.standard.publication#main"
+            },
+            "did": {
+              "type": "string",
+              "format": "did"
+            },
+            "collection": {
+              "type": "string",
+              "format": "nsid"
+            },
+            "rkey": {
+              "type": "string"
+            },
+            "time_us": {
+              "type": "integer"
+            },
+            "selfLabels": {
+              "type": "array",
+              "maxLength": 10,
+              "description": "Author declarations on this record version, not trusted labeler claims",
+              "items": {
+                "type": "ref",
+                "ref": "com.atproto.label.defs#selfLabel"
+              }
+            },
+            "documentsCount": {
+              "type": "integer",
+              "description": "Total documents count"
+            },
+            "documents": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "#hydrateDocumentsRecord"
+              }
+            },
+            "subscriptionsCount": {
+              "type": "integer",
+              "description": "Total subscriptions count"
+            },
+            "subscriptions": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "#hydrateSubscriptionsRecord"
+              }
+            },
+            "profiles": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "#profileEntry"
+              }
+            }
+          }
+        }
+      }
+    },
+    "hydrateDocumentsRecord": {
+      "type": "object",
+      "required": [
+        "uri",
+        "value",
+        "did",
+        "collection",
+        "rkey",
+        "time_us"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "at-uri"
+        },
+        "cid": {
+          "type": "string",
+          "format": "cid"
+        },
+        "value": {
+          "type": "ref",
+          "ref": "site.standard.document#main"
+        },
+        "did": {
+          "type": "string",
+          "format": "did"
+        },
+        "collection": {
+          "type": "string",
+          "format": "nsid"
+        },
+        "rkey": {
+          "type": "string"
+        },
+        "time_us": {
+          "type": "integer"
+        },
+        "selfLabels": {
+          "type": "array",
+          "maxLength": 10,
+          "description": "Author declarations on this record version, not trusted labeler claims",
+          "items": {
+            "type": "ref",
+            "ref": "com.atproto.label.defs#selfLabel"
+          }
+        }
+      }
+    },
+    "hydrateSubscriptionsRecord": {
+      "type": "object",
+      "required": [
+        "uri",
+        "value",
+        "did",
+        "collection",
+        "rkey",
+        "time_us"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "at-uri"
+        },
+        "cid": {
+          "type": "string",
+          "format": "cid"
+        },
+        "value": {
+          "type": "ref",
+          "ref": "site.standard.graph.subscription#main"
+        },
+        "did": {
+          "type": "string",
+          "format": "did"
+        },
+        "collection": {
+          "type": "string",
+          "format": "nsid"
+        },
+        "rkey": {
+          "type": "string"
+        },
+        "time_us": {
+          "type": "integer"
+        },
+        "selfLabels": {
+          "type": "array",
+          "maxLength": 10,
+          "description": "Author declarations on this record version, not trusted labeler claims",
+          "items": {
+            "type": "ref",
+            "ref": "com.atproto.label.defs#selfLabel"
+          }
+        }
+      }
+    },
+    "profileEntry": {
+      "type": "object",
+      "required": [
+        "did"
+      ],
+      "properties": {
+        "did": {
+          "type": "string",
+          "format": "did"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string",
+          "format": "at-uri"
+        },
+        "cid": {
+          "type": "string",
+          "format": "cid"
+        },
+        "value": {
+          "type": "ref",
+          "ref": "app.bsky.actor.profile#main"
+        },
+        "collection": {
+          "type": "string",
+          "format": "nsid"
+        },
+        "rkey": {
+          "type": "string"
+        },
+        "selfLabels": {
+          "type": "array",
+          "maxLength": 10,
+          "description": "Author declarations on this record version, not trusted labeler claims",
+          "items": {
+            "type": "ref",
+            "ref": "com.atproto.label.defs#selfLabel"
+          }
+        }
+      }
+    }
+  }
+}

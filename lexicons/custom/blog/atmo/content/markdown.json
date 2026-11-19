@@ -1,0 +1,28 @@
+{
+	"lexicon": 1,
+	"id": "blog.atmo.content.markdown",
+	"defs": {
+		"main": {
+			"type": "object",
+			"description": "Markdown content for the content union of a site.standard.document record.",
+			"required": ["text"],
+			"properties": {
+				"text": {
+					"type": "string",
+					"maxLength": 1000000,
+					"description": "CommonMark with strikethrough, tables, footnotes ([^1]), task lists (- [ ]) and TeX math ($x$ in a line, $$ on lines of their own). A single newline inside a paragraph does not break the line. A link alone in its own paragraph may be shown as an embed. An image whose destination is cid:<CID> refers to the blob with that CID in images."
+				},
+				"images": {
+					"type": "array",
+					"maxLength": 200,
+					"description": "The uploaded images the text refers to.",
+					"items": {
+						"type": "blob",
+						"accept": ["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"],
+						"maxSize": 2000000
+					}
+				}
+			}
+		}
+	}
+}

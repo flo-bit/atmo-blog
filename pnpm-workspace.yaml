@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: set this to true or false
+  workerd: true
+# pnpm 11's automatic pre-script install would undo opt-in local kit links.
+verifyDepsBeforeRun: false
+minimumReleaseAgeExclude:
+  - '@atmo-dev/*'
+  - '@svelte-atproto/*'

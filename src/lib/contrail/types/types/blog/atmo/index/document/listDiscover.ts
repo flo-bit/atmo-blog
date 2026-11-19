@@ -1,0 +1,62 @@
+import type {} from '@atcute/lexicons';
+import * as v from '@atcute/lexicons/validations';
+import type {} from '@atcute/lexicons/ambient';
+import * as BlogAtmoIndexDocumentListRecords from "./listRecords.js";
+
+const _mainSchema = /*#__PURE__*/ v.query(
+	"blog.atmo.index.document.listDiscover",
+	{
+		"params": /*#__PURE__*/ v.object(
+			{
+				"cursor": /*#__PURE__*/ v.optional(/*#__PURE__*/ v.string()),
+				/**
+				 * Embed the referenced publication record
+				 */
+				"hydratePublication": /*#__PURE__*/ v.optional(/*#__PURE__*/ v.boolean()),
+				/**
+				 * @minimum 1
+				 * @maximum 200
+				 * @default 50
+				 */
+				"limit": /*#__PURE__*/ v.optional(
+					/*#__PURE__*/ v.constrain(
+						/*#__PURE__*/ v.integer(),
+						[/*#__PURE__*/ v.integerRange(1, 200)]
+					),
+					50
+				),
+				/**
+				 * Include indexed profile and identity information
+				 */
+				"profiles": /*#__PURE__*/ v.optional(/*#__PURE__*/ v.boolean()),
+			}
+		),
+		"output": {
+			"type": "lex",
+			"schema": /*#__PURE__*/ v.object(
+				{
+					"cursor": /*#__PURE__*/ v.optional(/*#__PURE__*/ v.string()),
+					get "profiles"() {
+						return /*#__PURE__*/ v.optional(/*#__PURE__*/ v.array(BlogAtmoIndexDocumentListRecords.profileEntrySchema))
+					},
+					get "records"() {
+						return /*#__PURE__*/ v.array(BlogAtmoIndexDocumentListRecords.recordSchema)
+					},
+				}
+			),
+		}
+	}
+);
+type main$schematype = typeof _mainSchema;
+
+export interface mainSchema extends main$schematype {}
+export const mainSchema = _mainSchema as mainSchema;
+
+export interface $params extends v.InferInput<mainSchema['params']> {}
+
+export interface $output extends v.InferXRPCBodyInput<mainSchema['output']> {}
+declare module '@atcute/lexicons/ambient' {
+	interface XRPCQueries {
+		"blog.atmo.index.document.listDiscover": mainSchema;
+	}
+}

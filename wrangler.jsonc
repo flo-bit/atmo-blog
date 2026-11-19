@@ -1,0 +1,27 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "atmo-blog",
+	"compatibility_date": "2026-11-14",
+	"compatibility_flags": ["nodejs_compat"],
+	"main": ".svelte-kit/cloudflare/_worker.js",
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".svelte-kit/cloudflare"
+	},
+	"workers_dev": false,
+	"preview_urls": false,
+	// Placeholders: local development keeps these in .wrangler/state. Create the
+	// database and namespaces and put their ids here before the first deployment.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "atmo-blog-index",
+			"database_id": "00000000-0000-0000-0000-000000000000"
+		}
+	],
+	"triggers": { "crons": ["*/1 * * * *"] },
+	"kv_namespaces": [
+		{ "binding": "OAUTH_SESSIONS", "id": "00000000000000000000000000000000" },
+		{ "binding": "OAUTH_STATES", "id": "00000000000000000000000000000001" }
+	]
+}

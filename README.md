@@ -1,0 +1,235 @@
+# atmo.blog
+
+Write a blog on your Atmosphere account. Publications and posts are
+[standard.site](https://standard.site) records in the author's own repository; post content is
+Markdown.
+
+## Stack
+
+SvelteKit 3, Svelte 5, TypeScript, Tailwind CSS 4, pnpm 11, Node 24, Cloudflare Workers.
+
+- `@atmo-dev/kit`: UI, and from `@atmo-dev/kit/articles` the article editor and view, article
+  cards and link embeds, and the reading and building of publication and document records.
+  This app adds the routes, the reads and writes, drafts, and highlighting and math.
+- `@standard-reader/renderer-svelte`: reads the content of posts made elsewhere (Leaflet, pckt,
+  Offprint, …) for showing them here. See [Posts made elsewhere](#posts-made-elsewhere).
+- `@svelte-atproto/oauth`: server OAuth with KV session and state stores.
+- `@atmo-dev/contrail`: an embedded AppView reading public blog records from D1. No separate
+  API service. Writes go to the signed-in user's PDS and notify the index after success. Identity
+  and avatar lookup, image blobs, and embeds outside the indexed collections still use their own
+  services. Edit/delete checks and read-modify-write operations use the authoritative PDS.
+
+## Local development
+
+```sh
+corepack pnpm install --frozen-lockfile
+cp .env.example .env
+pnpm atproto:setup        # writes COOKIE_SECRET and CLIENT_ASSERTION_KEY into .env
+```
+
+Open **http://127.0.0.1:5540**, not `localhost`: loopback OAuth needs the literal IPv4 host.
+Leave `ORIGIN` empty locally. KV and D1 live in `.wrangler/state/`.
+
+> **Unreleased kit.** The article entry (`@atmo-dev/kit/articles`) is on the kit branch
+> `articles`, which builds on `article-editor`, and is not published yet. Until it is, the app
+> only type-checks and runs against that checkout:
+>
+> ```sh
+> cd ../../00-atmo-kit/worktrees/articles && corepack pnpm install && corepack pnpm prepack
+> cd -
+> (cd ../../03-contrail/worktrees/quiet-record-filter && corepack pnpm install --frozen-lockfile && corepack pnpm --filter @atmo-dev/contrail build)
+> ATMO_KIT_PATH=../../00-atmo-kit/worktrees/articles \
+>   ATMO_CONTRAIL_PATH=../../03-contrail/worktrees/quiet-record-filter/packages/contrail pnpm kit:local
+> ```
+>
+> The Contrail worktree is needed for the Alluvium export adapter and `recordFilterTombstones`.
+> Do not use the current registry build for backfill: it lacks the quiet filter. Once both releases
+> are published, bump the dependencies and switch back with `pnpm kit:registry`.
+
+```sh
+pnpm backfill        # backfill.atmo.tools → local D1, resumable; may take a while
+pnpm dev             # restart if the server was running before DB was added
+```
+
+`pnpm backfill` needs a fresh or interrupted index. It does not use production storage or crawl
+PDSes. The export still sends documents with plain web URLs in `site`, but they are discarded
+before storage without tombstones. Snapshots don't include actor identities. Bridgy publication
+metadata may be present, but an author on `atproto.brid.gy` or under `*.brid.gy` is not shown.
+Discover also honors `preferences.showInDiscover: false`; that flag does not change direct links.
+
+Vite dev doesn't run scheduled ingestion. To catch up locally, set a private `CRON_SECRET` in
+`.env`, restart, then send `POST /api/cron` with that value in `X-Cron-Secret` and
+`Content-Type: application/json`. Changes go into the same local index. The bootstrap's
+checkpoint must still be in Jetstream's retention window. To reseed, preserve OAuth KV and back
+up or move only the local D1 state before starting a fresh index.
+
+After changing `src/lib/contrail.config.ts` or a Lexicon, run `pnpm contrail:generate` and commit
+the generated Lexicons and types. `pnpm contrail:check` detects contract drift.
+
+Signing in uses real accounts and writes real records. Records made in development also name
+`https://atmo.blog` as their address (see below), so use a test account.
+
+## Checks
+
+```sh
+pnpm check
+pnpm lint
+pnpm test
+pnpm build
+```
+
+## Routes
+
+| Route                                                                     | Shows                                           |
+| ------------------------------------------------------------------------- | ----------------------------------------------- |
+| `/`                                                                       | Landing page                                    |
+| `/discover`                                                               | Latest eligible blog posts                      |
+| `/profile/{actor}`                                                        | An account's blogs, or its only one             |
+| `/profile/{actor}/publication/{rkey}`                                     | A publication and all its posts                 |
+| `/profile/{actor}/article/{rkey}`                                         | A post; one made elsewhere, or a redirect to it |
+| `/profile/{actor}/article/{rkey}/edit`                                    | Editing a post (author only)                    |
+| `/publication/new`, `/profile/{actor}/publication/{rkey}/edit`            | Creating and editing a publication              |
+| `/write/new?publication={rkey}`, `/write/{draft}`                         | Writing a new post                              |
+| `/settings`                                                               | Reading here, and the author's say over it      |
+| `/profile/{actor}/blob/{cid}`                                             | An uploaded image, from the author's server     |
+| `/profile/{actor}/publication/{rkey}/article/{rkey}`                      | Redirects to the post (its address on record)   |
+| `/.well-known/site.standard.publication/profile/{did}/publication/{rkey}` | Publication verification                        |
+
+`{actor}` is a handle or a DID.
+
+## Records
+
+**Publication** — `site.standard.publication`, with
+`url: https://atmo.blog/profile/{did}/publication/{rkey}`. That address is also what marks a
+publication as made here. `icon` is optional.
+
+Publications with any other `url` were made elsewhere. They are listed on the profile and have a
+page here, but their posts link to their own site (`url` + the post's `path`) unless they are
+[shown here](#posts-made-elsewhere), and they cannot be edited, deleted or written to from this
+app.
+
+**Post** — `site.standard.document` with
+
+- `site`: the AT URI of one of the author's publications made here,
+- `path`: `/article/{rkey}`,
+- `content`: `blog.atmo.content.markdown` ([lexicon](lexicons/custom/blog/atmo/content/markdown.json)):
+  the Markdown `text` and the uploaded `images` it refers to as `![alt](cid:{cid})`,
+- `description`: what the author wrote, otherwise the opening paragraphs,
+- `coverImage`: optional, at most 1 MB,
+- `textContent`: plain text, for other readers.
+
+Other documents in a publication made here, and documents without a publication, are ignored. Editing keeps fields
+this app does not write (tags, cover image, …).
+
+Records are read and built by the kit (`parseArticle`, `articleRecord`, … in
+`@atmo-dev/kit/articles-data`), so other apps show and write the same posts.
+
+**Settings** — `blog.atmo.settings` ([lexicon](lexicons/custom/blog/atmo/settings.json)), one record
+with the key `self`: `inline` is the author's say over their posts made elsewhere.
+
+The lexicons are not published. Nothing here publishes them.
+
+### Posts made elsewhere
+
+A post in a publication made elsewhere belongs on its author's site, and by default that is
+where it opens. It is shown on this site only when both sides allow it:
+
+| The author's `inline` | Shown here to                                                        |
+| --------------------- | -------------------------------------------------------------------- |
+| `readers` (default)   | Signed-in readers who turned on **Read posts from other sites here** |
+| `here`                | Nobody: only posts written here are shown here                       |
+| `all`                 | Everyone                                                             |
+
+The reader's choice is a cookie (`read-here`) in their browser, not a record. Signed-out
+visitors and crawlers therefore only ever get such a post where its author chose `all`;
+otherwise `/profile/{actor}/article/{rkey}` redirects to the post's own address.
+
+When a post is shown here:
+
+- Its content is read by `@standard-reader/renderer-core` and rendered with this site's article
+  typography (`StandardBody.svelte`). Formats that renderer does not know, and posts with
+  nothing to show, are not shown here.
+- **Read on {site}** sits in the byline, `rel="canonical"` names the original address, and
+  sharing links to it. The page's AT tags name the document as an alternate, not as canonical.
+- Raw HTML, polls, sign-up forms, embedded posts and publications, galleries and other parts
+  that only work on the post's own site are left out, and the page says that parts are missing.
+  Embedded pages, websites and Bluesky posts become link embeds or links; nothing is framed.
+- Images come from Bluesky's CDN by `(did, cid)`, not from this site's image route.
+- Recommend, Share and comments work as for posts written here.
+
+`/settings` shows the author's choice only to accounts that have a publication made elsewhere.
+
+### Markdown
+
+CommonMark, `~~strikethrough~~`, tables, footnotes (`[^1]`), task lists (`- [ ]`) and math
+(`$x^2$` in a line, `$$` on lines of their own). A newline inside a paragraph wraps; a line break is
+`\` at the end of a line. A link alone in its own paragraph becomes an embed (posts, profiles,
+YouTube, GIFs, events, and other posts here). Raw HTML is shown as text.
+
+Pasting a whole Markdown file works: front matter is dropped, and its `title` or a leading
+`# Heading` becomes the post title when there is none yet.
+
+Code blocks that name a language are highlighted on the server with highlight.js (its common
+languages) when a post is shown, and formulas are rendered there with KaTeX, so reading a post
+loads no highlighting or math code; only article pages carry KaTeX's stylesheet, and its fonts
+load when a formula uses them. The editor shows code and TeX as their source.
+
+## Permissions
+
+Sign-in asks for `include:site.standard.authFull`, standard.site's published permission set
+(publications, documents, and its subscriptions and recommendations, which this app does not
+write beyond those), `repo:blog.atmo.settings` for the account's settings record, and
+`blob:image/*` for uploads. A session from before the settings permission is asked for it on
+`/settings`. The optional, initially selected “Post to
+Bluesky” permission requests `include:app.bsky.authCreatePosts`; authors who skipped it can
+allow it later when announcing a post.
+
+## Comments, recommendations, subscriptions
+
+- After publishing, the author can post about it on Bluesky. That post is stored as the
+  document's `bskyPostRef`, and its replies are shown as the post's comments (read in the
+  browser from Bluesky's public API, respecting moderation warnings and logged-out
+  restrictions). Posts without `bskyPostRef` have no comments section or comment button.
+- Post actions sit below each post: **Recommend**, **Comment** (when there is a `bskyPostRef`),
+  and **Share on Bluesky**. With posting permission, Comment and Share open the kit's post
+  composer here, as a reply or with the post as a link card (no text is filled in). Otherwise Comment opens the announcement
+  on Bluesky and Share opens Bluesky's composer with the article link. External articles use
+  their original URL. A malformed reference without a valid CID opens on Bluesky instead of
+  attempting an invalid reply. Sharing never changes the author's announcement reference.
+- **Recommend** writes a `site.standard.graph.recommend` record; **Subscribe**, on a publication
+  page, a `site.standard.graph.subscription` record. The count on a post comes from
+  Constellation and is left out when that is unavailable.
+
+## Drafts
+
+Drafts live in IndexedDB in the browser they were written in, per account, including images
+that are not uploaded yet. They do not sync. Images are uploaded when a post is published, at
+most 2 MB each; larger ones are scaled down and re-encoded as WebP first.
+
+## Deployment
+
+Not deployed. Before the first deployment:
+
+1. Create a D1 database and two KV namespaces. In `wrangler.jsonc`, replace the placeholder
+   IDs for `DB`, `OAUTH_SESSIONS` and `OAUTH_STATES`. Use a Contrail build containing the new
+   Alluvium adapter and quiet filtering before backfilling this new database.
+2. Set `ORIGIN=https://atmo.blog` and the secrets:
+
+   ```sh
+   pnpm atproto:secret | wrangler secret put COOKIE_SECRET
+   pnpm atproto:keygen | wrangler secret put CLIENT_ASSERTION_KEY
+   pnpm exec wrangler secret put CRON_SECRET
+   ```
+
+3. Read the OAuth package's notes on multiple workers: KV is eventually consistent.
+4. Once explicitly authorized to seed the production binding, run `pnpm backfill --remote` before
+   serving traffic. `pnpm build` attaches the minute cron, which resumes from that bootstrap's
+   checkpoint. Don't point development at the remote binding.
+
+## Limits
+
+- Publication and Discover lists paginate through the index. Records published elsewhere may
+  take until the next successful ingestion run to appear or disappear.
+- The image route serves any account's image blobs (PNG, JPEG, WebP, GIF, AVIF, up to 2 MB),
+  sandboxed and cached.
+- Signed-in flows were tested against a mock server, not yet with a real account.
