@@ -15,11 +15,9 @@
 	{:else}
 		<p class="mt-8 text-base-500">No posts to show.</p>
 	{/if}
-	{#if data.cursor}
+	{#if data.next}
 		<div class="mt-6">
-			<Button variant="secondary" href="/discover?cursor={encodeURIComponent(data.cursor)}"
-				>Older posts</Button
-			>
+			<Button variant="secondary" href="/discover?page={data.next}">More posts</Button>
 		</div>
 	{/if}
 </div>

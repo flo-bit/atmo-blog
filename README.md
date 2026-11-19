@@ -97,8 +97,8 @@ pnpm build
 
 | Route                                                                     | Shows                                           |
 | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| `/`                                                                       | Landing page, with the five latest posts        |
-| `/discover`                                                               | Latest eligible blog posts                      |
+| `/`                                                                       | Landing page, with the top five of Discover     |
+| `/discover`                                                               | Recent posts that people recommend              |
 | `/profile/{actor}`                                                        | An account's blogs, or its only one             |
 | `/profile/{actor}/publication/{rkey}`                                     | A publication and all its posts                 |
 | `/profile/{actor}/article/{rkey}`                                         | A post; one made elsewhere, or a redirect to it |
@@ -111,6 +111,20 @@ pnpm build
 | `/.well-known/site.standard.publication/profile/{did}/publication/{rkey}` | Publication verification                        |
 
 `{actor}` is a handle or a DID.
+
+## Discover
+
+Posts from the last 30 days that somebody other than their author recommends
+(`site.standard.graph.recommend`), ordered by
+
+```
+recommenders / (age in days + 2) ^ 1.5
+```
+
+so a post needs about three times as many recommendations after two days, and eight times as
+many after a week, to keep the place it had when new (`src/lib/hot.ts`). Each account counts
+once per post. Left out: publications with `preferences.showInDiscover: false`, Blento
+publications, bridged accounts, and posts without a recommendation.
 
 ## Records
 

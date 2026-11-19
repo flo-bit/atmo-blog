@@ -2,6 +2,7 @@ import { Contrail, createIngestEvent, ingestRecords, recordTimeUs } from '@atmo-
 import { createSqliteDatabase } from '@atmo-dev/contrail/sqlite';
 import { describe, expect, it } from 'vitest';
 import config, { discoverSource } from '../../contrail.config.js';
+import { hotUris } from './hot.js';
 
 const DOC = 'site.standard.document';
 const PUB = 'site.standard.publication';
@@ -135,5 +136,41 @@ describe('blog index', () => {
 		);
 		expect(await count()).toBe(2);
 		expect((await contrail.query('document', page)).records[0].rkey).toBe('second');
+	});
+
+	it("ranks recent posts by other people's recommendations, fading with age", async () => {
+		const { db, contrail } = await setup();
+		const recommend = (actor: string, by: string) =>
+			put(by, 'site.standard.graph.recommend', `${actor}-${by}`, {
+				document: `at://${did(actor)}/${DOC}/post`,
+				createdAt: '2026-11-16T12:00:00Z'
+			});
+		const post = (actor: string, publishedAt: string) =>
+			put(actor, DOC, 'post', { site: blog(actor), title: actor, publishedAt });
+		const recent = '2026-11-16T00:00:00Z';
+		await ingestRecords(
+			db,
+			[
+				...['fresh', 'loved', 'own', 'none', 'old', 'optout'].map((actor) =>
+					publication(actor, actor === 'optout' ? false : undefined)
+				),
+				post('fresh', recent),
+				post('loved', '2026-11-10T00:00:00Z'),
+				post('own', recent),
+				post('none', recent),
+				post('old', '2026-10-01T00:00:00Z'),
+				post('optout', recent),
+				recommend('fresh', 'a'),
+				...['a', 'b', 'c', 'd', 'e', 'f'].map((by) => recommend('loved', by)),
+				// One's own recommendation, an old post, and an opted-out blog do not count.
+				recommend('own', 'own'),
+				recommend('old', 'a'),
+				recommend('optout', 'a')
+			],
+			contrail.config
+		);
+		const rkeys = (await hotUris(db, contrail.config, now)).map((uri) => uri.split('/')[2]);
+		// 6 recommendations after a week (6 / 9^1.5) still beat 1 after a day (1 / 3^1.5).
+		expect(rkeys).toEqual([did('loved'), did('fresh')]);
 	});
 });
