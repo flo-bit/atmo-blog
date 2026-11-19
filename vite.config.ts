@@ -24,6 +24,9 @@ export default defineConfig({
 		},
 		dedupe: ['svelte']
 	},
+	// The server runs in workerd. Without `node`, packages that offer a Node build beside a
+	// portable one (the Jetstream client's `ws` transport, native timers) resolve to the latter.
+	ssr: { resolve: { conditions: ['workerd', 'worker', 'module', 'development|production'] } },
 	plugins: [
 		tailwindcss(),
 		sveltekit({
