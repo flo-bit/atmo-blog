@@ -19,6 +19,15 @@
 			"database_id": "00000000-0000-0000-0000-000000000000"
 		}
 	],
+	// Link preview cards. See src/lib/server/og/README.md before changing the limits.
+	"vars": {
+		"OG_DAILY_GENERATION_LIMIT": "500",
+		"OG_DAILY_NEW_POST_RESERVE": "100",
+		"OG_CYCLE_GENERATION_LIMIT": "6000",
+		"OG_BILLING_CYCLE_START_DAY": "13"
+	},
+	// Not created yet either.
+	"r2_buckets": [{ "binding": "OG_IMAGES", "bucket_name": "atmo-blog-og-images" }],
 	"triggers": { "crons": ["*/1 * * * *"] },
 	"kv_namespaces": [
 		{ "binding": "OAUTH_SESSIONS", "id": "00000000000000000000000000000000" },

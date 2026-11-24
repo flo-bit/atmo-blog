@@ -3,7 +3,7 @@
 	import Drafts from '#lib/components/Drafts.svelte';
 	import PublicationView from '#lib/components/PublicationView.svelte';
 	import { PublicationIcon, publicationPath } from '@atmo-dev/kit/articles';
-	import { blobPath } from '#lib/site.js';
+	import { imageUrl } from '#lib/site.js';
 
 	let { data } = $props();
 	let profile = $derived(data.profile);
@@ -43,7 +43,9 @@
 							>
 								<PublicationIcon
 									name={publication.name}
-									src={publication.icon ? blobPath(profile.did, publication.icon) : undefined}
+									src={publication.icon
+										? imageUrl(profile.did, publication.icon, 'icon')
+										: undefined}
 									size={48}
 								/>
 								<div class="min-w-0 flex-1">

@@ -90,7 +90,11 @@ export function externalBody(
 			if (node.type === 'code' && node.language && Object.keys(code).length < 200) {
 				const markup = highlightMarkup(node.code, node.language);
 				if (markup) code[articleCodeKey(node.code, node.language)] = markup;
-			} else if (node.type === 'math' && !(node.tex in math) && node.tex.length <= 5000) {
+			} else if (
+				node.type === 'math' &&
+				!Object.hasOwn(math, node.tex) &&
+				node.tex.length <= 5000
+			) {
 				const markup = Object.keys(math).length < 500 ? texMarkup(node.tex, true) : undefined;
 				if (markup) math[node.tex] = markup;
 			} else if (node.type === 'leaflet.pageEmbed') walk(node.children, depth + 1);

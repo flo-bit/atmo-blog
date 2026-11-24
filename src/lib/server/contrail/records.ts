@@ -5,6 +5,8 @@ export type IndexedRecord = {
 	uri: string;
 	did: string;
 	rkey: string;
+	/** Names this version of the record. */
+	cid?: string | null;
 	value: unknown;
 	counts?: Record<string, number>;
 };
@@ -16,10 +18,11 @@ export async function queryIndex(
 	const { db, contrail } = await index();
 	const { records, cursor } = await contrail.query(collection, options, db);
 	return {
-		records: records.map(({ uri, did, rkey, record, counts }) => ({
+		records: records.map(({ uri, did, rkey, cid, record, counts }) => ({
 			uri,
 			did,
 			rkey,
+			cid,
 			value: record ? (JSON.parse(record) as unknown) : undefined,
 			counts
 		})),

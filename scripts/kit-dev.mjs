@@ -16,7 +16,10 @@ try {
 
 	const args = ['install'];
 	if (mode === 'local') {
-		console.log(`Using local kit: ${localHook.localKitPath()}`);
+		const kit = localHook.localKitPath();
+		const contrail = localHook.localContrailPath();
+		console.log(kit ? `Using local kit: ${kit}` : 'Using the registry kit.');
+		if (contrail) console.log(`Using local Contrail: ${contrail}`);
 		args.push(`--pnpmfile=${join(root, 'scripts/kit-local.pnpmfile.cjs')}`);
 	} else {
 		console.log('Restoring the committed kit dependency from pnpm-lock.yaml.');

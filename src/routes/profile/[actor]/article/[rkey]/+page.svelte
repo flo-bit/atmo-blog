@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Button, Icon, PostComments } from '@atmo-dev/kit';
+	import { Avatar, Button, Icon, PaletteApply, PostComments } from '@atmo-dev/kit';
 	import {
 		ArticleView,
 		PublicationIcon,
@@ -14,7 +14,7 @@
 	import MathStyles from '#lib/components/MathStyles.svelte';
 	import RecommendButton from '#lib/components/RecommendButton.svelte';
 	import StandardBody from '#lib/components/StandardBody.svelte';
-	import { blobPath, hostOf } from '#lib/site.js';
+	import { hostOf, imageUrl, profilePath } from '#lib/site.js';
 	import { announce, canComment, comment, composer, share } from '#lib/ui.svelte.js';
 
 	let { data } = $props();
@@ -25,7 +25,7 @@
 	let external = $derived(data.external);
 	let site = $derived(external && article.url ? hostOf(article.url) : '');
 	let author = $derived(profile.displayName || profile.handle);
-	let cover = $derived(article.cover ? blobPath(profile.did, article.cover) : undefined);
+	let cover = $derived(article.cover ? imageUrl(profile.did, article.cover) : undefined);
 	let deleting = $state(false);
 	let hasMath = $derived(Object.keys(data.math).length > 0);
 	let problem = $state('');
@@ -41,7 +41,7 @@
 
 	const imageSrc = (url: string) => {
 		const cid = imageCid(url);
-		return cid && data.images.includes(cid) ? blobPath(profile.did, cid) : undefined;
+		return cid && data.images.includes(cid) ? imageUrl(profile.did, cid) : undefined;
 	};
 
 	async function remove() {
@@ -64,9 +64,10 @@
 	<meta property="og:type" content="article" />
 	<meta property="og:title" content={article.title} />
 	{#if article.description}<meta property="og:description" content={article.description} />{/if}
-	{#if cover}<meta property="og:image" content="{page.url.origin}{cover}" />{/if}
 	<meta property="article:published_time" content={article.publishedAt} />
 </svelte:head>
+
+<PaletteApply accent={publication.theme?.accent} base={publication.theme?.base} />
 
 <div class="mx-auto w-full max-w-2xl px-5 pt-12 pb-24 sm:px-6">
 	<ArticleView
@@ -77,19 +78,32 @@
 		{imageSrc}
 		code={data.code}
 		math={data.math}
+		embedData={data.embedData}
 	>
 		{#snippet byline()}
-			<a
-				href={publicationPath(profile.handle, publication.rkey)}
-				class="inline-flex items-center gap-3 rounded-sm font-medium hover:underline"
-			>
-				<PublicationIcon
-					name={publication.name}
-					src={publication.icon ? blobPath(profile.did, publication.icon) : undefined}
-					size={32}
-				/>
-				{publication.name}
-			</a>
+			<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+				<a
+					href={publicationPath(profile.handle, publication.rkey)}
+					class="inline-flex min-w-0 items-center gap-2 rounded-sm font-medium hover:underline"
+				>
+					{#if publication.icon}
+						<PublicationIcon
+							name={publication.name}
+							src={imageUrl(profile.did, publication.icon, 'icon')}
+							size={28}
+						/>
+					{/if}
+					<span class="truncate">{publication.name}</span>
+				</a>
+				<span class="text-base-500">by</span>
+				<a
+					href={profilePath(profile.handle)}
+					class="inline-flex min-w-0 items-center gap-2 rounded-sm font-medium hover:underline"
+				>
+					<Avatar name={profile.handle} src={profile.avatar} size={24} />
+					<span class="truncate">{profile.handle}</span>
+				</a>
+			</span>
 		{/snippet}
 		{#snippet actions()}
 			{#if external}

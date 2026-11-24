@@ -5,6 +5,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { searchForWorkspaceRoot } from 'vite';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { unwasm } from 'unwasm/plugin';
 import { DEV_PORT } from './src/lib/site.ts';
 
 // A locally linked kit (pnpm kit:local) lives outside this project.
@@ -20,13 +22,26 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			// OAuth 0.4.1 supports Kit 3 but its bundle retains this Kit 2 import.
-			'$app/environment': '$app/env'
+			'$app/environment': '$app/env',
+			...(process.env.VITEST
+				? {
+						'cloudflare:workers': fileURLToPath(
+							new URL('./src/test/cloudflare.ts', import.meta.url)
+						)
+					}
+				: {})
 		},
 		dedupe: ['svelte']
 	},
 	// The server runs in workerd. Without `node`, packages that offer a Node build beside a
 	// portable one (the Jetstream client's `ws` transport, native timers) resolve to the latter.
 	ssr: { resolve: { conditions: ['workerd', 'worker', 'module', 'development|production'] } },
+	build: {
+		rollupOptions: {
+			// Emits `*.wasm?module` imports (Takumi's OG renderer) as Worker WASM modules.
+			plugins: [unwasm({ esmImport: true, lazy: true })]
+		}
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

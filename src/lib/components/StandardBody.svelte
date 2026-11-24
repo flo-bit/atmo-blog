@@ -178,7 +178,7 @@
 {#snippet formula({ tex }: Of<Shared['math']>)}
 	<div class="overflow-x-auto">
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -- KaTeX markup rendered on the server -->
-		{#if math[tex]}{@html math[tex]}{:else}<code>{tex}</code>{/if}
+		{#if Object.hasOwn(math, tex)}{@html math[tex]}{:else}<code>{tex}</code>{/if}
 	</div>
 {/snippet}
 

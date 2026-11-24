@@ -34,7 +34,14 @@ const actors = new Map<string, { actor: Actor; at: number }>();
 
 /** A handle or DID as an account and where its records are kept; 404 when there is none. */
 export async function loadActor(identifier: string): Promise<Actor> {
-	const key = decodeURIComponent(identifier).replace(/^@/, '').toLowerCase();
+	let decoded: string;
+	try {
+		decoded = decodeURIComponent(identifier);
+	} catch {
+		// A stray `%`.
+		error(404, 'Not found');
+	}
+	const key = decoded.replace(/^@/, '').toLowerCase();
 	if (!/^(did:[a-z]+:[a-z0-9._:%-]+|[a-z0-9-]+(\.[a-z0-9-]+)+)$/.test(key)) error(404, 'Not found');
 	const cached = actors.get(key);
 	if (cached && Date.now() - cached.at < TTL) return cached.actor;
@@ -104,7 +111,7 @@ export async function listEveryRecord(actor: Actor, collection: string): Promise
 	error(502, 'Too many records to read');
 }
 
-/** Indexed relationships, keyed by subject. Mutations use the source repo instead. */
+/** Indexed relationships, keyed by subject. */
 export async function listLinks(
 	actor: Pick<Actor, 'did'>,
 	collection: string,
@@ -115,10 +122,6 @@ export async function listLinks(
 		await listIndexed(actor.did, collection, 5, subject ? { [field]: subject } : undefined),
 		field
 	);
-}
-
-export async function listSourceLinks(actor: Actor, collection: string, field: string) {
-	return linksBySubject(await listEveryRecord(actor, collection), field);
 }
 
 function linksBySubject(records: Listed[], field: string) {
@@ -137,18 +140,29 @@ export async function getRecord(actor: Actor, collection: string, rkey: string):
 	return (await getIndexed(actor.did, collection, rkey))?.value;
 }
 
-export async function getSourceRecord(
+/** A record as its account has it now, with the CID that names this version of it. */
+export async function getSource(
 	actor: Actor,
 	collection: string,
 	rkey: string
-): Promise<unknown> {
+): Promise<{ value: unknown; cid?: string } | undefined> {
 	if (!isRecordKey(rkey)) return undefined;
 	const data = await xrpc(actor, 'com.atproto.repo.getRecord', {
 		repo: actor.did,
 		collection,
 		rkey
 	});
-	return data?.value;
+	return data
+		? { value: data.value, cid: typeof data.cid === 'string' ? data.cid : undefined }
+		: undefined;
+}
+
+export async function getSourceRecord(
+	actor: Actor,
+	collection: string,
+	rkey: string
+): Promise<unknown> {
+	return (await getSource(actor, collection, rkey))?.value;
 }
 
 export async function listPublications(actor: Actor): Promise<Publication[]> {

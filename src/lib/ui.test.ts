@@ -23,7 +23,7 @@ const card = {
 	title: post.title,
 	description: 'About it',
 	url: `https://atmo.blog/profile/${did}/article/${post.rkey}`,
-	image: `/profile/${did}/blob/${cover}`
+	image: `https://cdn.bsky.app/img/feed_thumbnail/plain/${did}/${cover}@webp`
 };
 
 beforeEach(() => {

@@ -17,7 +17,6 @@ const _mainSchema = /*#__PURE__*/ v.object(
 						"image/png",
 						"image/jpeg",
 						"image/webp",
-						"image/gif",
 						"image/avif"
 					])
 				]
@@ -25,7 +24,7 @@ const _mainSchema = /*#__PURE__*/ v.object(
 			[/*#__PURE__*/ v.arrayLength(0, 200)]
 		)),
 		/**
-		 * CommonMark with strikethrough, tables, footnotes ([^1]), task lists (- [ ]) and TeX math ($x$ in a line, $$ on lines of their own). A single newline inside a paragraph does not break the line. A link alone in its own paragraph may be shown as an embed. An image whose destination is cid:<CID> refers to the blob with that CID in images.
+		 * CommonMark with strikethrough, tables, footnotes ([^1]), task lists (- [ ]), TeX math ($x$ in a line, $$ on lines of their own), highlights (==text==) and callouts (a quote whose first line is [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or [!CAUTION]). A single newline inside a paragraph does not break the line. A link alone in its own paragraph may be shown as an embed. An image whose destination is cid:<CID> refers to the blob with that CID in images. An image's title is its caption.
 		 * @maxLength 1000000
 		 */
 		"text": /*#__PURE__*/ v.constrain(

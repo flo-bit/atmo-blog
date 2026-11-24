@@ -1,27 +1,29 @@
+import { dev, version } from '$app/env';
 import { error, redirect } from '@sveltejs/kit';
 import {
 	DOCUMENT_COLLECTION as DOCUMENT,
+	articlePath,
 	articleSummary,
 	autoDescription,
 	documentPublication,
 	documentUri,
 	parseArticle,
-	parseArticleText,
 	parseExternalDocument,
 	publicationUri,
 	type ArticleSummary
 } from '@atmo-dev/kit/articles-data';
+import { loadLinkEmbedData, type LinkEmbedData } from '@atmo-dev/kit';
 import type { RichTextDocument } from '@atmo-dev/kit/richtext';
+import { linkEmbeds } from '#lib/embeds.js';
 import { externalBody, type ExternalBody } from '#lib/server/external.js';
-import { highlightCode } from '#lib/server/highlight.js';
-import { renderMath } from '#lib/server/math.js';
+import { renderArticle } from '#lib/server/rendered.js';
 import { inlineFor } from '#lib/server/publication.js';
 import { getIndexed } from '#lib/server/contrail/records.js';
 import { getAnyPublication, listLinks, loadActor } from '#lib/server/repo.js';
-import { RECOMMEND } from '#lib/site.js';
+import { RECOMMEND, imageUrl } from '#lib/site.js';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders }) => {
+export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders, fetch, url }) => {
 	const actor = await loadActor(params.actor);
 	const uri = documentUri(actor.did, params.rkey);
 	const author = `at://${actor.did}`;
@@ -39,9 +41,13 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 		content?: RichTextDocument;
 		code: Record<string, string>;
 		math: Record<string, string>;
+		/** What the links shown as embeds show, so that they are part of the page. */
+		embedData?: LinkEmbedData;
 		images: string[];
 		/** A post made elsewhere, shown here. */
 		external?: Pick<ExternalBody, 'document' | 'incomplete'>;
+		/** The image of its link preview. */
+		ogImage?: string;
 	};
 
 	if (publication.url) {
@@ -61,12 +67,19 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 			code: body.code,
 			math: body.math,
 			images: [],
+			// No card is made for a post that lives elsewhere.
+			ogImage: post.cover ? imageUrl(actor.did, post.cover, 'full', 'jpeg') : undefined,
 			external: { document: body.document, incomplete: body.incomplete }
 		};
 	} else {
 		const article = parseArticle(actor.did, params.rkey, record);
 		if (!article) error(404, 'Not found');
-		const content = parseArticleText(article.text);
+		// Kept per version of the post and of the app; while developing it is rendered every
+		// time, so that changes show.
+		const { content, code, math } = await renderArticle(
+			article.text,
+			!dev && indexed?.cid ? `${version}/${uri}@${indexed.cid}` : undefined
+		);
 		page = {
 			article: articleSummary(article),
 			// A description the author wrote, not the opening of the text repeated.
@@ -80,10 +93,13 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 				author: [author]
 			},
 			content,
-			code: highlightCode(content),
-			math: renderMath(content),
+			code,
+			math,
+			embedData: await loadLinkEmbedData(content, linkEmbeds, { fetch }),
 			// Only images the record holds are loaded from the author's account.
-			images: article.images.map((image) => image.ref.$link)
+			images: article.images.map((image) => image.ref.$link),
+			// The handle, as in the address being shared; the card is the same under either.
+			ogImage: `${url.origin}${articlePath(actor.handle, params.rkey)}/og.png`
 		};
 	}
 

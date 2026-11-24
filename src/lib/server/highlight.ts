@@ -38,7 +38,7 @@ export function highlightCode(document: RichTextDocument): Record<string, string
 	const result: Record<string, string> = {};
 	const walk = (blocks: RichTextDocument['children']) => {
 		for (const block of blocks) {
-			if (block.type === 'blockquote') walk(block.children);
+			if (block.type === 'blockquote' || block.type === 'footnoteDefinition') walk(block.children);
 			else if (block.type === 'list') block.items.forEach(walk);
 			else if (block.type === 'codeBlock' && block.lang) {
 				const markup = highlightMarkup(block.value, block.lang);

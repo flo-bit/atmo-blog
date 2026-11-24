@@ -3,14 +3,17 @@ import { command, getRequestEvent, query } from '$app/server';
 import * as v from 'valibot';
 import { createTID } from '@svelte-atproto/oauth/helper';
 import {
+	ARTICLE_IMAGE_TYPES,
 	ARTICLE_LIMITS,
 	ArticleError,
 	BLUESKY_POST_URI,
 	DOCUMENT_COLLECTION as DOCUMENT,
 	PUBLICATION_COLLECTION as PUBLICATION,
+	accentColors,
 	articlePath,
 	articleRecord,
 	articleSummary,
+	baseColors,
 	documentPublication,
 	isBlobRef,
 	isImageBlob,
@@ -21,6 +24,7 @@ import {
 	rkeyOf,
 	type ArticleBlobRef
 } from '@atmo-dev/kit/articles-data';
+import { needsPermissions } from '@svelte-atproto/oauth/permissions';
 import { atproto } from './atproto/index.js';
 import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
@@ -30,9 +34,10 @@ import {
 	getArticle,
 	getPublication,
 	getRecord,
+	getSource,
 	getSourceRecord,
 	listEveryRecord,
-	listSourceLinks,
+	listLinks,
 	loadActor,
 	publicationPosts
 } from './server/repo.js';
@@ -71,18 +76,44 @@ async function sourcePublication(actor: Awaited<ReturnType<typeof loadActor>>, k
 	return parsePublication(actor.did, key, await getSourceRecord(actor, PUBLICATION, key));
 }
 
-async function put(collection: string, key: string, record: Record<string, unknown>) {
+/**
+ * Writes a record. With `swap`, the CID of the version it was made from, the account's server
+ * refuses when the record has changed since: nothing written meanwhile is overwritten.
+ */
+async function write(
+	collection: string,
+	key: string,
+	record: Record<string, unknown>,
+	swap?: string
+): Promise<'saved' | 'changed' | 'large' | 'failed'> {
 	const { client, did } = await viewer();
 	const response = await client.post('com.atproto.repo.putRecord', {
 		input: {
 			repo: did,
 			collection: collection as `${string}.${string}.${string}`,
 			rkey: key,
-			record
+			record,
+			...(swap ? { swapRecord: swap as never } : {})
 		}
 	});
-	if (!response.ok) error(502, 'Saving failed');
+	if (!response.ok) {
+		if (response.data?.error === 'InvalidSwap') return 'changed';
+		return response.status === 413 ? 'large' : 'failed';
+	}
 	await notify(response.data.uri);
+	return 'saved';
+}
+
+async function put(
+	collection: string,
+	key: string,
+	record: Record<string, unknown>,
+	swap?: string
+) {
+	const result = await write(collection, key, record, swap);
+	if (result === 'changed') error(409, 'This was changed somewhere else just now. Try again.');
+	if (result === 'large') error(400, 'This is too large to save.');
+	if (result !== 'saved') error(502, 'Saving failed');
 }
 
 /**
@@ -120,7 +151,11 @@ export const savePublication = command(
 		name: v.pipe(v.string(), v.maxLength(1000)),
 		description: v.optional(v.pipe(v.string(), v.maxLength(3000))),
 		/** A newly uploaded icon, `null` to remove it; otherwise it stays. */
-		icon: v.optional(v.nullable(image))
+		icon: v.optional(v.nullable(image)),
+		/** Its colors, `null` for the site's own; otherwise they stay. */
+		theme: v.optional(
+			v.nullable(v.object({ accent: v.picklist(accentColors), base: v.picklist(baseColors) }))
+		)
 	}),
 	async (input) => {
 		const { did, actor } = await viewer();
@@ -176,6 +211,46 @@ export const deletePublication = command(v.object({ rkey }), async (input) => {
 
 const blob = v.custom<ArticleBlobRef>(isBlobRef);
 
+/** Uploads one image (for a post, a cover or an icon) to the signed-in account. */
+export const uploadImage = command(
+	v.pipe(
+		v.file(),
+		v.mimeType(ARTICLE_IMAGE_TYPES as `${string}/${string}`[]),
+		v.minSize(1),
+		v.maxSize(ARTICLE_LIMITS.imageBytes)
+	),
+	async (file): Promise<ArticleBlobRef> => {
+		const { locals } = getRequestEvent();
+		if (!locals.client || !locals.did) error(401, 'Sign in to continue');
+		let response;
+		try {
+			response = await locals.client.post('com.atproto.repo.uploadBlob', {
+				input: file,
+				signal: AbortSignal.timeout(30_000)
+			});
+		} catch (cause) {
+			console.error('[blob] upload did not complete', cause);
+			error(504, 'Your account server did not answer. Try again.');
+		}
+		if (!response.ok) {
+			console.error('[blob] upload refused', response.status, response.data);
+			// The session may predate the upload permission, or have lost it.
+			if (needsPermissions(response))
+				error(403, 'Uploading images is not allowed for this session. Sign out and in again.');
+			error(502, `Your account server refused the image (${response.status}).`);
+		}
+		const uploaded: unknown = response.data.blob;
+		if (!isBlobRef(uploaded)) error(502, 'Your account server did not store the image.');
+		// As plain data, whatever the client made of it.
+		return {
+			$type: 'blob',
+			ref: { $link: uploaded.ref.$link },
+			mimeType: uploaded.mimeType,
+			size: uploaded.size
+		};
+	}
+);
+
 export const publishArticle = command(
 	v.object({
 		publication: rkey,
@@ -196,14 +271,18 @@ export const publishArticle = command(
 
 		const key = input.rkey ?? createTID();
 		let existing: unknown;
+		let version: string | undefined;
 		if (input.rkey) {
-			existing = await getSourceRecord(actor, DOCUMENT, key);
+			const source = await getSource(actor, DOCUMENT, key);
+			existing = source?.value;
+			version = source?.cid;
 			if (!parseArticle(did, key, existing)) error(404, 'Post not found');
 		}
 		await put(
 			DOCUMENT,
 			key,
-			build(() => articleRecord({ ...input, did, rkey: key, existing }))
+			build(() => articleRecord({ ...input, did, rkey: key, existing })),
+			version
 		);
 		return { rkey: key };
 	}
@@ -239,10 +318,14 @@ export const morePosts = query(
 	}
 );
 
-/** Recommends or subscribes: one record naming the subject, or none. */
+/**
+ * Recommends or subscribes: one record naming the subject, or none. What there is already comes
+ * from the index, which is told of every write made here. Should it be behind, a second record
+ * may be written; turning it off removes every one the index knows.
+ */
 async function setLink(collection: string, field: string, subject: string, on: boolean) {
-	const { client, did, actor } = await viewer();
-	const existing = (await listSourceLinks(actor, collection, field)).get(subject) ?? [];
+	const { client, did } = await viewer();
+	const existing = (await listLinks({ did }, collection, field, subject)).get(subject) ?? [];
 	const nsid = collection as `${string}.${string}.${string}`;
 	if (on && !existing.length) {
 		const response = await client.post('com.atproto.repo.createRecord', {
@@ -345,10 +428,19 @@ async function createPost(
  */
 export const announceArticle = command(v.object({ rkey, ...post }), async (input) => {
 	const { did, actor } = await viewer();
-	const existing = (await getSourceRecord(actor, DOCUMENT, input.rkey)) as Record<string, unknown>;
-	const article = parseArticle(did, input.rkey, existing);
-	if (!article || !(await sourcePublication(actor, article.publication)))
+	const read = async () => {
+		const source = await getSource(actor, DOCUMENT, input.rkey);
+		const article = parseArticle(did, input.rkey, source?.value);
+		return source && article
+			? { article, value: source.value as Record<string, unknown>, version: source.cid }
+			: undefined;
+	};
+	const found = await read();
+	if (!found || !(await sourcePublication(actor, found.article.publication)))
 		error(404, 'Post not found');
+	// One announcement, one thread of comments: a second click or an old tab makes no other.
+	if (found.article.bskyPost) error(409, 'This post is already on Bluesky.');
+	const { article, value: existing } = found;
 	const { uri, cid } = await createPost(input, {
 		embed: {
 			$type: 'app.bsky.embed.external',
@@ -361,8 +453,20 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 			}
 		}
 	});
-	await put(DOCUMENT, input.rkey, { ...existing, bskyPostRef: { uri, cid } });
-	return { uri };
+	// The Bluesky post exists now. It is noted in the document as that is by then, so that an
+	// edit made in the meantime stays; a failed attempt is made again from what is there.
+	let current: typeof found | undefined = found;
+	for (let attempt = 0; attempt < 3 && current; attempt++) {
+		const saved = await write(
+			DOCUMENT,
+			input.rkey,
+			{ ...current.value, bskyPostRef: { uri, cid } },
+			current.version
+		).catch(() => 'failed' as const);
+		if (saved === 'saved') return { uri };
+		current = await read().catch(() => undefined);
+	}
+	error(502, 'Posted on Bluesky, but the comments could not be connected to this post.');
 });
 
 /**

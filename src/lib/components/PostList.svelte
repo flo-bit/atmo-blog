@@ -3,7 +3,7 @@
 	import { ArticleCard, articlePath, documentUri } from '@atmo-dev/kit/articles';
 	import { MessageCircle, Share } from '@sketchyicons/svelte';
 	import { opensElsewhere, type ListedPost } from '../inline.js';
-	import { blobPath } from '../site.js';
+	import { imageUrl } from '../site.js';
 	import { comment, share } from '../ui.svelte.js';
 	import RecommendButton from './RecommendButton.svelte';
 
@@ -31,7 +31,7 @@
 				article={post}
 				href={(opensElsewhere(post) && post.url) || articlePath(handle, post.rkey)}
 				external={opensElsewhere(post)}
-				cover={post.cover ? blobPath(did, post.cover) : undefined}
+				cover={post.cover ? imageUrl(did, post.cover, 'thumbnail') : undefined}
 				layout="row"
 				site={false}
 			/>

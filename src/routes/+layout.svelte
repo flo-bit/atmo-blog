@@ -30,6 +30,40 @@
 	let path = $derived(page.url.pathname);
 	let description = $derived(page.error ? undefined : page.data.pageDescription);
 	let own = $derived(viewer ? profilePath(viewer.handle) : undefined);
+	/** Reading a post: the page is the post's, and navigation steps back. */
+	let reading = $derived(page.route.id === '/profile/[actor]/article/[rkey]');
+	let writing = $derived(
+		path.startsWith('/write/') || page.route.id === '/profile/[actor]/article/[rkey]/edit'
+	);
+
+	// While reading with a mouse, the sidebar stays away until the pointer comes near it. The
+	// hiding itself is CSS, so that the page arrives from the server already without it.
+	let near = $state(false);
+	$effect(() => {
+		if (!reading || !viewer) return void (near = false);
+		// Leaving takes a little more distance than arriving, so the edge does not flicker.
+		const move = (event: PointerEvent) => (near = event.clientX < (near ? 200 : 120));
+		const leave = () => (near = false);
+		addEventListener('pointermove', move, { passive: true });
+		document.documentElement.addEventListener('pointerleave', leave);
+		return () => {
+			removeEventListener('pointermove', move);
+			document.documentElement.removeEventListener('pointerleave', leave);
+		};
+	});
+
+	const away =
+		'sm:pointer-fine:-translate-x-full sm:pointer-fine:opacity-0 sm:pointer-fine:focus-within:translate-x-0 sm:pointer-fine:focus-within:opacity-100';
+	let railClass = $derived(
+		viewer
+			? reading
+				? `transition duration-200 motion-reduce:transition-none ${near ? '' : away}`
+				: ''
+			: // Signed out, a post has the page to itself: no sidebar, and no bar on a phone.
+				reading
+				? 'hidden'
+				: ''
+	);
 
 	let items = $derived<IconRailItem[]>([
 		{ label: 'Home', icon: House, href: '/', active: path === '/' },
@@ -51,7 +85,9 @@
 			onclick: () => newPost(),
 			active: path.startsWith('/write/'),
 			primary: true,
-			variant: 'primary'
+			variant: 'primary',
+			// On a phone it floats above the bar instead.
+			class: 'max-sm:hidden'
 		}
 	]);
 </script>
@@ -59,6 +95,8 @@
 <svelte:head>
 	<link rel="icon" href={favicon} />
 	{#if description}<meta name="description" content={description} />{/if}
+	<meta property="og:image" content={page.data.ogImage ?? `${page.url.origin}/og.png`} />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <PageTitle
@@ -72,7 +110,7 @@
 	class="sr-only fixed top-3 left-4 z-50 rounded-ui bg-base-50 p-3 text-accent-700 focus:not-sr-only sm:left-20 dark:bg-base-925 dark:text-accent-300"
 	>Skip to content</a
 >
-<IconRail label="Site" {items}>
+<IconRail label="Site" {items} class={railClass}>
 	{#snippet footer({ expanded, close })}
 		{#if viewer}
 			<AccountMenu
@@ -107,10 +145,28 @@
 <main
 	id="main"
 	tabindex="-1"
-	class="flex min-h-dvh flex-col bg-base-50 text-base-950 outline-none max-sm:pb-[calc(62px+env(safe-area-inset-bottom))] sm:ml-18 dark:bg-base-925 dark:text-base-50"
+	class={[
+		'flex min-h-dvh flex-col bg-base-50 text-base-950 outline-none dark:bg-base-925 dark:text-base-50',
+		// Room for the bar a phone has.
+		(viewer || !reading) && 'max-sm:pb-[calc(62px+env(safe-area-inset-bottom))]',
+		// A post is centered in the window where the sidebar is away.
+		reading ? viewer && 'sm:ml-18 sm:pointer-fine:ml-0' : 'sm:ml-18'
+	]}
 >
 	{@render children()}
 </main>
+
+{#if !reading && !writing}
+	<Button
+		aria-label="New post"
+		title="New post"
+		size="icon"
+		onclick={() => newPost()}
+		class="fixed right-4 bottom-[calc(62px+env(safe-area-inset-bottom)+0.75rem)] z-40 size-14 sm:hidden"
+	>
+		<Icon img={SquarePen} size={24} />
+	</Button>
+{/if}
 
 <LoginDialog
 	bind:open={ui.login}

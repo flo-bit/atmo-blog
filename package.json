@@ -51,6 +51,7 @@
 		"tailwindcss": "^4.3.0",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.60.1",
+		"unwasm": "0.6.3",
 		"vite": "^8.3.0",
 		"vitest": "^4.1.8",
 		"wrangler": "^4.97.0"
@@ -60,13 +61,17 @@
 		"@atcute/client": "^5.1.2",
 		"@atcute/lexicons": "^2.1.1",
 		"@atmo-dev/contrail": "0.29.1",
-		"@atmo-dev/kit": "0.15.1",
+		"@atmo-dev/kit": "0.19.0",
 		"@sketchyicons/svelte": "^0.5.0",
 		"@standard-reader/renderer-core": "0.4.0",
 		"@standard-reader/renderer-svelte": "0.4.0",
 		"@svelte-atproto/oauth": "^0.4.1",
+		"@takumi-rs/helpers": "2.18.2",
+		"@takumi-rs/wasm": "2.18.2",
 		"highlight.js": "^11.12.0",
 		"katex": "^0.19.1",
+		"maplibre-gl": "^6.19.0",
+		"svelte-maplibre-gl": "^2.2.1",
 		"valibot": "^1.5.0"
 	},
 	"packageManager": "pnpm@11.2.2"

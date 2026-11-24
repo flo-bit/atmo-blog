@@ -2,7 +2,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { articlePath, type ArticleSummary } from '@atmo-dev/kit/articles-data';
 import { socialPostUrl } from '@atmo-dev/kit/social';
-import { SITE_URL, blobPath } from './site.js';
+import { SITE_URL, imageUrl } from './site.js';
 
 export const ui = $state({ login: false, createPublication: false });
 
@@ -50,7 +50,7 @@ const card = (did: string, post: Shared) => ({
 	title: post.title,
 	description: post.description ?? '',
 	url: postUrl(did, post),
-	...(post.cover ? { image: blobPath(did, post.cover) } : {})
+	...(post.cover ? { image: imageUrl(did, post.cover, 'thumbnail') } : {})
 });
 
 function write(next: Pick<typeof composer, 'kind' | 'article' | 'reply'>) {

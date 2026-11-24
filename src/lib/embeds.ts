@@ -3,7 +3,7 @@ import { defaultLinkEmbeds, type LinkEmbedDefinition } from '@atmo-dev/kit';
 import { articleLinkEmbed } from '@atmo-dev/kit/articles';
 import { eventLinkEmbed } from '@atmo-dev/kit/events';
 import { loadEvent, loadLinkedArticle } from './blog.remote.js';
-import { DEV_PORT, SITE_URL, blobPath } from './site.js';
+import { DEV_PORT, SITE_URL } from './site.js';
 
 /** Links shown as what they point to: posts here, events on atmo.rsvp, then the kit's own. */
 export const linkEmbeds: readonly LinkEmbedDefinition[] = [
@@ -11,8 +11,7 @@ export const linkEmbeds: readonly LinkEmbedDefinition[] = [
 		loadArticle: (actor, rkey) => loadLinkedArticle({ actor, rkey }),
 		// Also links copied from the address bar while developing.
 		origins: dev ? [SITE_URL, `http://127.0.0.1:${DEV_PORT}`] : [SITE_URL],
-		local: true,
-		cover: blobPath
+		local: true
 	}),
 	eventLinkEmbed({
 		loadEvent: async (actor, rkey) => {

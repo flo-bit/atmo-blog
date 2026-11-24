@@ -12,13 +12,14 @@ declare global {
 		interface PageData {
 			pageTitle?: string;
 			pageDescription?: string;
+			/** The image of the page's link preview; the site's own without it. */
+			ogImage?: string;
 			atTags?: AtTagMetadata;
 		}
 		// interface PageState {}
 		interface Platform {
 			env: Env;
 			ctx: ExecutionContext;
-			caches: CacheStorage & { default: Cache };
 		}
 	}
 }

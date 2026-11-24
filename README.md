@@ -30,21 +30,20 @@ pnpm atproto:setup        # writes COOKIE_SECRET and CLIENT_ASSERTION_KEY into .
 Open **http://127.0.0.1:5540**, not `localhost`: loopback OAuth needs the literal IPv4 host.
 Leave `ORIGIN` empty locally. KV and D1 live in `.wrangler/state/`.
 
-> **Unreleased kit.** The article entry (`@atmo-dev/kit/articles`) is on the kit branch
-> `articles`, which builds on `article-editor`, and is not published yet. Until it is, the app
-> only type-checks and runs against that checkout:
+> **Unreleased Contrail.** The index needs the Alluvium export adapter and
+> `recordFilterTombstones`, which are on the Contrail branch `feat/quiet-record-filter` and not
+> published yet. Until they are, the app only type-checks and runs against that checkout. The
+> kit comes from the registry:
 >
 > ```sh
-> cd ../../00-atmo-kit/worktrees/articles && corepack pnpm install && corepack pnpm prepack
-> cd -
 > (cd ../../03-contrail/worktrees/quiet-record-filter && corepack pnpm install --frozen-lockfile && corepack pnpm --filter @atmo-dev/contrail build)
-> ATMO_KIT_PATH=../../00-atmo-kit/worktrees/articles \
+> ATMO_KIT_PATH=registry \
 >   ATMO_CONTRAIL_PATH=../../03-contrail/worktrees/quiet-record-filter/packages/contrail pnpm kit:local
 > ```
 >
-> The Contrail worktree is needed for the Alluvium export adapter and `recordFilterTombstones`.
-> Do not use the current registry build for backfill: it lacks the quiet filter. Once both releases
-> are published, bump the dependencies and switch back with `pnpm kit:registry`.
+> Do not use the current registry build for backfill: it lacks the quiet filter. Once it is
+> published, bump the dependency and switch back with `pnpm kit:registry`. Without
+> `ATMO_KIT_PATH=registry`, `pnpm kit:local` also links a local kit checkout.
 
 ```sh
 pnpm backfill        # backfill.atmo.tools → local D1, resumable
@@ -73,6 +72,13 @@ the generated Lexicons and types. `pnpm contrail:check` detects contract drift.
 
 Signing in uses real accounts and writes real records. Records made in development also name
 `https://atmo.blog` as their address (see below), so use a test account.
+
+Link preview cards need two tables in the local database, once (see
+[`src/lib/server/og/README.md`](src/lib/server/og/README.md)):
+
+```sh
+pnpm exec wrangler d1 execute atmo-blog-index --local --file scripts/og-cache-schema.sql
+```
 
 To run the built Worker, with the same local index and the cron handler:
 
@@ -103,10 +109,10 @@ pnpm build
 | `/profile/{actor}/publication/{rkey}`                                     | A publication and all its posts                 |
 | `/profile/{actor}/article/{rkey}`                                         | A post; one made elsewhere, or a redirect to it |
 | `/profile/{actor}/article/{rkey}/edit`                                    | Editing a post (author only)                    |
+| `/profile/{actor}/article/{rkey}/og.png`                                  | The post's link preview card                    |
 | `/publication/new`, `/profile/{actor}/publication/{rkey}/edit`            | Creating and editing a publication              |
 | `/write/new?publication={rkey}`, `/write/{draft}`                         | Writing a new post                              |
 | `/settings`                                                               | Reading here, and the author's say over it      |
-| `/profile/{actor}/blob/{cid}`                                             | An uploaded image, from the author's server     |
 | `/profile/{actor}/publication/{rkey}/article/{rkey}`                      | Redirects to the post (its address on record)   |
 | `/.well-known/site.standard.publication/profile/{did}/publication/{rkey}` | Publication verification                        |
 
@@ -187,7 +193,7 @@ When a post is shown here:
 - Raw HTML, polls, sign-up forms, embedded posts and publications, galleries and other parts
   that only work on the post's own site are left out, and the page says that parts are missing.
   Embedded pages, websites and Bluesky posts become link embeds or links; nothing is framed.
-- Images come from Bluesky's CDN by `(did, cid)`, not from this site's image route.
+- Images come from Bluesky's CDN by `(did, cid)`.
 - Recommend, Share and comments work as for posts written here.
 
 `/settings` shows the author's choice only to accounts that have a publication made elsewhere.
@@ -231,7 +237,7 @@ allow it later when announcing a post.
   attempting an invalid reply. Sharing never changes the author's announcement reference.
 - **Recommend** writes a `site.standard.graph.recommend` record; **Subscribe**, on a publication
   page, a `site.standard.graph.subscription` record. The count on a post comes from
-  Constellation and is left out when that is unavailable.
+  the index.
 
 ## Drafts
 
@@ -263,8 +269,9 @@ Not deployed. Before the first deployment:
 
 - Publication and Discover lists paginate through the index. Records published elsewhere may
   take until the next successful ingestion run to appear or disappear.
-- The image route serves any account's image blobs (PNG, JPEG, WebP, GIF, AVIF, up to 2 MB),
-  sandboxed and cached.
+- Uploaded images (covers, icons, images in posts) load from Bluesky's image CDN
+  (`cdn.bsky.app`), resized: readers' browsers contact it, and images depend on it. GIFs are
+  not accepted for now, as it serves an animated one as its first frame.
 - Signed-in flows (publishing, editing, deleting, recommending, subscribing, reading posts from
   other sites here) were tested with a real account under `pnpm dev` only. Announcing on
   Bluesky and the author's `inline` setting were not.

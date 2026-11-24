@@ -24,7 +24,7 @@
 		type Draft
 	} from '../drafts.js';
 	import { uploadImage } from '../images.js';
-	import { blobPath } from '../site.js';
+	import { imageUrl } from '../site.js';
 
 	// The kit's article editor with this app's drafts (kept in the browser) and publishing.
 	let {
@@ -69,7 +69,7 @@
 		const id = localImageId(url);
 		if (id) return local.get(id);
 		const cid = imageCid(url);
-		return cid ? blobPath(initial.did, cid) : undefined;
+		return cid ? imageUrl(initial.did, cid) : undefined;
 	};
 
 	onMount(async () => {

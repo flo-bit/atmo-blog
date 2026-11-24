@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { Avatar, Button } from '@atmo-dev/kit';
+	import { Avatar, Button, PaletteApply } from '@atmo-dev/kit';
 	import { morePosts } from '../blog.remote.js';
 	import { PublicationIcon, publicationPath, type Publication } from '@atmo-dev/kit/articles';
 	import Drafts from './Drafts.svelte';
 	import PostList from './PostList.svelte';
 	import SubscribeButton from './SubscribeButton.svelte';
 	import type { ListedPost } from '../inline.js';
-	import { blobPath, hostOf, profilePath } from '../site.js';
+	import { hostOf, imageUrl, profilePath } from '../site.js';
 	import { newPost } from '../ui.svelte.js';
 
 	let {
@@ -59,13 +59,17 @@
 	}
 </script>
 
+<PaletteApply accent={publication.theme?.accent} base={publication.theme?.base} />
+
 <div class="mx-auto w-full max-w-2xl px-5 pt-12 pb-24 sm:px-6">
 	<header class="flex flex-wrap items-center gap-x-4 gap-y-5">
-		<PublicationIcon
-			name={publication.name}
-			src={publication.icon ? blobPath(profile.did, publication.icon) : undefined}
-			size={76}
-		/>
+		{#if publication.icon}
+			<PublicationIcon
+				name={publication.name}
+				src={imageUrl(profile.did, publication.icon, 'thumbnail')}
+				size={76}
+			/>
+		{/if}
 		<div class="min-w-0 flex-1">
 			<h1 class="text-3xl leading-tight font-semibold tracking-tight text-balance">
 				{publication.name}

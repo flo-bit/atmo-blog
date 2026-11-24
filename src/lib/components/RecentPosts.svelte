@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ArticleCard, articlePath } from '@atmo-dev/kit/articles';
 	import { opensElsewhere, type ListedPost } from '../inline.js';
-	import { blobPath } from '../site.js';
+	import { imageUrl } from '../site.js';
 
 	let {
 		posts
@@ -17,7 +17,7 @@
 				article={post}
 				href={(opensElsewhere(post) && post.url) || articlePath(handle, post.rkey)}
 				external={opensElsewhere(post)}
-				cover={post.cover ? blobPath(did, post.cover) : undefined}
+				cover={post.cover ? imageUrl(did, post.cover, 'thumbnail') : undefined}
 				layout="row"
 				site={false}
 			>

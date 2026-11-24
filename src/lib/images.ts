@@ -1,21 +1,17 @@
-import { isBlobRef, type ArticleBlobRef } from '@atmo-dev/kit/articles-data';
+import type { ArticleBlobRef } from '@atmo-dev/kit/articles-data';
+import { uploadImage as upload } from './blog.remote.js';
 
-/** Uploads an image to the signed-in account. */
+/** Uploads an image to the signed-in account. Throws an `Error` whose message can be shown. */
 export async function uploadImage(blob: Blob): Promise<ArticleBlobRef> {
-	const response = await fetch('/api/blob', {
-		method: 'POST',
-		headers: { 'content-type': blob.type },
-		body: blob
-	});
-	const body: unknown = await response.json().catch(() => undefined);
-	if (!response.ok) {
+	try {
+		// Commands carry files; images kept with a draft are plain blobs.
+		return await upload(new File([blob], 'image', { type: blob.type }));
+	} catch (error) {
 		// Say why: a signed-out session, a missing permission and an unreachable server differ.
-		const message = (body as { message?: string } | undefined)?.message;
+		const message = (error as { body?: { message?: string } })?.body?.message;
 		throw new Error(
-			message ? `Could not upload an image: ${message}` : 'Could not upload an image.'
+			message ? `Could not upload an image: ${message}` : 'Could not upload an image.',
+			{ cause: error }
 		);
 	}
-	const uploaded = body;
-	if (!isBlobRef(uploaded)) throw new Error('Could not upload an image.');
-	return uploaded;
 }

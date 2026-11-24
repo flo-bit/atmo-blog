@@ -6,6 +6,8 @@ function localKitPath() {
 		throw new Error('Local kit mode is disabled in CI. Use the committed registry dependencies.');
 	}
 
+	// `ATMO_KIT_PATH=registry` keeps the published kit, e.g. to link only a local Contrail.
+	if (process.env.ATMO_KIT_PATH === 'registry') return undefined;
 	const root = resolve(__dirname, '..');
 	const directory = resolve(root, process.env.ATMO_KIT_PATH || '../../00-atmo-kit/kit');
 	let manifest;
@@ -67,7 +69,7 @@ module.exports = {
 				frozenLockfile: false,
 				overrides: {
 					...config.overrides,
-					'@atmo-dev/kit': `link:${localKitPath()}`,
+					...(localKitPath() ? { '@atmo-dev/kit': `link:${localKitPath()}` } : {}),
 					...(localContrailPath() ? { '@atmo-dev/contrail': `link:${localContrailPath()}` } : {})
 				}
 			};
