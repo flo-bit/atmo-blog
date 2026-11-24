@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { atproto } from '#lib/atproto/index.js';
+import { getAuth } from '#lib/atproto/index.js';
 import { readsHere } from '#lib/server/publication.js';
 import { listAllPublications, loadActor, loadInline } from '#lib/server/repo.js';
 import { SETTINGS_WRITE } from '#lib/site.js';
@@ -11,7 +11,9 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 	const [publications, inline, canSave] = await Promise.all([
 		actor ? listAllPublications(actor).catch(() => []) : [],
 		actor ? loadInline(actor) : ('readers' as const),
-		atproto.api.can(SETTINGS_WRITE).catch(() => false)
+		getAuth()
+			.api.can(SETTINGS_WRITE)
+			.catch(() => false)
 	]);
 	return {
 		pageTitle: 'Settings',

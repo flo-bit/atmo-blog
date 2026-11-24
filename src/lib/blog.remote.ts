@@ -25,7 +25,7 @@ import {
 	type ArticleBlobRef
 } from '@atmo-dev/kit/articles-data';
 import { needsPermissions } from '@svelte-atproto/oauth/permissions';
-import { atproto } from './atproto/index.js';
+import { getAuth } from './atproto/index.js';
 import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
 import { inlineFor, listed } from './server/publication.js';
@@ -136,7 +136,7 @@ export const setReadHere = command(v.object({ on: v.boolean() }), async (input) 
 /** The author's say over their posts made elsewhere, in their settings record. */
 export const setInline = command(v.object({ inline: v.picklist(INLINE) }), async (input) => {
 	const { actor } = await viewer();
-	if (!(await atproto.api.can(SETTINGS_WRITE))) error(403, 'Allow saving settings first');
+	if (!(await getAuth().api.can(SETTINGS_WRITE))) error(403, 'Allow saving settings first');
 	const existing = await getSourceRecord(actor, SETTINGS, 'self');
 	await put(SETTINGS, 'self', {
 		...(existing && typeof existing === 'object' ? existing : {}),
@@ -403,7 +403,7 @@ async function createPost(
 	if (!input.text.trim() && !extra.embed) error(400, 'Write something first');
 	if ([...new Intl.Segmenter().segment(input.text)].length > 300)
 		error(400, 'Posts must be 300 characters or fewer');
-	if (!(await atproto.api.can(BLUESKY_POST))) error(403, 'Allow posting to Bluesky first');
+	if (!(await getAuth().api.can(BLUESKY_POST))) error(403, 'Allow posting to Bluesky first');
 	const created = await client.post('com.atproto.repo.createRecord', {
 		input: {
 			repo: did,

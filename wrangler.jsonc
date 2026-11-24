@@ -10,27 +10,33 @@
 	},
 	"workers_dev": false,
 	"preview_urls": false,
-	// Placeholders: local development keeps these in .wrangler/state. Create the
-	// database and namespaces and put their ids here before the first deployment.
+	"routes": [{ "pattern": "dev.atmo.blog", "custom_domain": true }],
+	"observability": {
+		"enabled": true,
+		"traces": { "enabled": true, "head_sampling_rate": 1 }
+	},
 	"d1_databases": [
 		{
 			"binding": "DB",
 			"database_name": "atmo-blog-index",
-			"database_id": "00000000-0000-0000-0000-000000000000"
+			"database_id": "00de57b0-2938-44e3-8066-1de5dc30228e"
 		}
 	],
 	// Link preview cards. See src/lib/server/og/README.md before changing the limits.
 	"vars": {
+		"ORIGIN": "https://dev.atmo.blog",
+		// This database was not backfilled: it holds what was published since it was created.
+		// Remove once it is replaced by a backfilled one.
+		"INDEX_FROM_LIVE": "true",
 		"OG_DAILY_GENERATION_LIMIT": "500",
 		"OG_DAILY_NEW_POST_RESERVE": "100",
 		"OG_CYCLE_GENERATION_LIMIT": "6000",
 		"OG_BILLING_CYCLE_START_DAY": "13"
 	},
-	// Not created yet either.
 	"r2_buckets": [{ "binding": "OG_IMAGES", "bucket_name": "atmo-blog-og-images" }],
 	"triggers": { "crons": ["*/1 * * * *"] },
 	"kv_namespaces": [
-		{ "binding": "OAUTH_SESSIONS", "id": "00000000000000000000000000000000" },
-		{ "binding": "OAUTH_STATES", "id": "00000000000000000000000000000001" }
+		{ "binding": "OAUTH_SESSIONS", "id": "7e9a949033044c699dfa67b7f152d735" },
+		{ "binding": "OAUTH_STATES", "id": "ea8a87beda104112b50fcbee600da6cb" }
 	]
 }

@@ -232,23 +232,33 @@ most 2 MB each; larger ones are scaled down and re-encoded as WebP first.
 
 ## Deployment
 
-Not deployed. Before the first deployment:
+Deployed as the Worker `atmo-blog` at **https://dev.atmo.blog**. Pushing to `main` builds and
+deploys it (Cloudflare Workers Builds: `pnpm run build`, then `npx wrangler deploy`).
 
-1. Create a D1 database and two KV namespaces. In `wrangler.jsonc`, replace the placeholder
-   IDs for `DB`, `OAUTH_SESSIONS` and `OAUTH_STATES`. Use a Contrail build containing the new
-   Alluvium adapter and quiet filtering before backfilling this new database.
-2. Set `ORIGIN=https://atmo.blog` and the secrets:
+`wrangler.jsonc` names the resources:
 
-   ```sh
-   pnpm atproto:secret | wrangler secret put COOKIE_SECRET
-   pnpm atproto:keygen | wrangler secret put CLIENT_ASSERTION_KEY
-   pnpm exec wrangler secret put CRON_SECRET
-   ```
+- D1 `atmo-blog-index` (`DB`): the index, plus the link preview tables from
+  `scripts/og-cache-schema.sql`, applied once with
+  `wrangler d1 execute atmo-blog-index --remote --file scripts/og-cache-schema.sql`.
+- KV `atmo-blog-oauth-sessions` and `atmo-blog-oauth-states`. KV is eventually consistent and
+  the request lock is per isolate; read the OAuth package's notes on multiple workers.
+- R2 `atmo-blog-og-images` (`OG_IMAGES`), with the lifecycle rules in
+  `scripts/og-cache-lifecycle.json`.
+- `ORIGIN` is a plain variable. It is the OAuth client's identity: changing it signs everyone
+  out.
 
-3. Read the OAuth package's notes on multiple workers: KV is eventually consistent.
-4. Once explicitly authorized to seed the production binding, run `pnpm backfill --remote` before
-   serving traffic. `pnpm build` attaches the minute cron, which resumes from that bootstrap's
-   checkpoint. Don't point development at the remote binding.
+Secrets, set once and kept by later deployments:
+
+```sh
+pnpm -s atproto:secret | wrangler secret put COOKIE_SECRET
+pnpm -s atproto:keygen | wrangler secret put CLIENT_ASSERTION_KEY
+pnpm exec wrangler secret put CRON_SECRET
+```
+
+**The index was not backfilled.** `INDEX_FROM_LIVE` lets ingestion start on an empty database,
+so it holds only what was published since 24 November 2026. For the full history, backfill a
+second database (`pnpm backfill --remote`, once explicitly authorized), put its id in
+`wrangler.jsonc` and remove `INDEX_FROM_LIVE`. Don't point development at the remote binding.
 
 ## Limits
 

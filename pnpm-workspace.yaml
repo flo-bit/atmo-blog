@@ -1,5 +1,5 @@
 allowBuilds:
-  esbuild: set this to true or false
+  esbuild: true
   workerd: true
 # pnpm 11's automatic pre-script install would undo opt-in local kit links.
 verifyDepsBeforeRun: false

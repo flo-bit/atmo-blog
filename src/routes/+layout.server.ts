@@ -1,4 +1,4 @@
-import { atproto } from '#lib/atproto/index.js';
+import { getAuth } from '#lib/atproto/index.js';
 import type { Publication } from '@atmo-dev/kit/articles-data';
 import { BLUESKY_POST } from '#lib/site.js';
 import { listPublications, loadActor, loadProfile, type Profile } from '#lib/server/repo.js';
@@ -14,6 +14,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		actor ? listPublications(actor).catch((): Publication[] => []) : []
 	]);
 	// An unavailable token is not permission to post.
-	const canPost = await atproto.api.can(BLUESKY_POST).catch(() => false);
+	const canPost = await getAuth()
+		.api.can(BLUESKY_POST)
+		.catch(() => false);
 	return { viewer: viewer as Profile, publications, canPost };
 };
