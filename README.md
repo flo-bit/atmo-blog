@@ -30,21 +30,6 @@ pnpm atproto:setup        # writes COOKIE_SECRET and CLIENT_ASSERTION_KEY into .
 Open **http://127.0.0.1:5540**, not `localhost`: loopback OAuth needs the literal IPv4 host.
 Leave `ORIGIN` empty locally. KV and D1 live in `.wrangler/state/`.
 
-> **Unreleased Contrail.** The index needs the Alluvium export adapter and
-> `recordFilterTombstones`, which are on the Contrail branch `feat/quiet-record-filter` and not
-> published yet. Until they are, the app only type-checks and runs against that checkout. The
-> kit comes from the registry:
->
-> ```sh
-> (cd ../../03-contrail/worktrees/quiet-record-filter && corepack pnpm install --frozen-lockfile && corepack pnpm --filter @atmo-dev/contrail build)
-> ATMO_KIT_PATH=registry \
->   ATMO_CONTRAIL_PATH=../../03-contrail/worktrees/quiet-record-filter/packages/contrail pnpm kit:local
-> ```
->
-> Do not use the current registry build for backfill: it lacks the quiet filter. Once it is
-> published, bump the dependency and switch back with `pnpm kit:registry`. Without
-> `ATMO_KIT_PATH=registry`, `pnpm kit:local` also links a local kit checkout.
-
 ```sh
 pnpm backfill        # backfill.atmo.tools → local D1, resumable
 pnpm dev             # restart if the server was running before DB was added

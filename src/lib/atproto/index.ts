@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { ORIGIN, COOKIE_SECRET, CLIENT_ASSERTION_KEY } from '$app/env/private';
 // Side-effect: loads `com.atproto.*` lexicon types into the atcute Client.
 import '@atcute/atproto';
@@ -12,6 +13,8 @@ export const atproto = createAtprotoAuth({
 	clientAssertionKey: CLIENT_ASSERTION_KEY,
 	scope: scopes,
 	devPort: DEV_PORT,
-	sessions: cloudflareKV('OAUTH_SESSIONS'),
-	states: cloudflareKV('OAUTH_STATES', { ttl: 600 })
+	// Pass bindings directly: the library's name-based adapter reads event.platform, which
+	// SvelteKit 3 removed. Without a binding the library falls back to memory.
+	sessions: () => (env.OAUTH_SESSIONS ? cloudflareKV(env.OAUTH_SESSIONS) : undefined),
+	states: () => (env.OAUTH_STATES ? cloudflareKV(env.OAUTH_STATES, { ttl: 600 }) : undefined)
 });

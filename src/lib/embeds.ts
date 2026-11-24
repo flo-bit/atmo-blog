@@ -1,7 +1,7 @@
 import { dev } from '$app/env';
 import { defaultLinkEmbeds, type LinkEmbedDefinition } from '@atmo-dev/kit';
 import { articleLinkEmbed } from '@atmo-dev/kit/articles';
-import { eventLinkEmbed } from '@atmo-dev/kit/events';
+import { eventLinkEmbed } from '@atmo-dev/kit/events/card';
 import { loadEvent, loadLinkedArticle } from './blog.remote.js';
 import { DEV_PORT, SITE_URL } from './site.js';
 
