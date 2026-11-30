@@ -1,3 +1,10 @@
-# allow crawling everything by default
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /write/
+Disallow: /settings
+Disallow: /publication/new
+Disallow: /api/
+Disallow: /oauth/
+Disallow: /*/edit
+
+Sitemap: https://atmo.blog/sitemap.xml

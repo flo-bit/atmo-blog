@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from 'vitest';
+
+const authHandle = vi.hoisted(() => vi.fn());
+vi.mock('#lib/atproto/index.js', () => ({ getAuth: () => ({ handle: authHandle }) }));
+
+import { handle } from './hooks.server.js';
+
+function run(options: {
+	path?: string;
+	did?: string | null;
+	readHere?: boolean;
+	responseHeaders?: Record<string, string>;
+}) {
+	const headers = new Headers({
+		'content-type': 'text/html; charset=utf-8',
+		...options.responseHeaders
+	});
+	authHandle.mockResolvedValueOnce(new Response('ok', { headers }));
+	const event = {
+		url: new URL(`https://atmo.blog${options.path ?? '/'}`),
+		locals: { did: options.did ?? null },
+		cookies: { get: (name: string) => (name === 'read-here' && options.readHere ? '1' : undefined) }
+	};
+	return handle({ event, resolve: vi.fn() } as never);
+}
+
+describe('hooks.server security and caching headers', () => {
+	it('adds baseline security headers and Vary: Cookie on anonymous HTML', async () => {
+		const res = await run({ path: '/profile/alice/article/1' });
+		expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+		expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+		expect(res.headers.get('x-frame-options')).toBe('DENY');
+		expect(res.headers.get('cache-control')).toBe('public, max-age=0, must-revalidate');
+		expect(res.headers.get('vary')).toBe('Cookie');
+	});
+
+	it('marks signed-in, read-here, and private routes private, no-store', async () => {
+		for (const opts of [
+			{ path: '/', did: 'did:plc:alice' },
+			{ path: '/discover', readHere: true },
+			{ path: '/settings' },
+			{ path: '/write/new' },
+			{ path: '/profile/alice/article/1/edit' },
+			{ path: '/', responseHeaders: { 'set-cookie': 'session=abc; Path=/' } }
+		]) {
+			const res = await run(opts);
+			expect(res.headers.get('cache-control')).toBe('private, no-store');
+		}
+	});
+
+	it('preserves explicit Cache-Control on non-HTML public assets like RSS or OG images', async () => {
+		const res = await run({
+			path: '/profile/alice/publication/blog/rss.xml',
+			responseHeaders: {
+				'content-type': 'application/rss+xml; charset=utf-8',
+				'cache-control': 'public, max-age=300'
+			}
+		});
+		expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+		expect(res.headers.get('vary')).toBeNull();
+	});
+});
