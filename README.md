@@ -247,7 +247,8 @@ most 2 MB each; larger ones are scaled down and re-encoded as WebP first.
 
 ## Deployment
 
-Deployed as the Worker `atmo-blog` at **https://dev.atmo.blog**. Pushing to `main` builds and
+Deployed as the Worker `atmo-blog` at **https://atmo.blog**. `dev.atmo.blog`, its address before
+the release, redirects there (`src/hooks.server.ts`). Pushing to `main` builds and
 deploys it (Cloudflare Workers Builds: `pnpm run build`, then `npx wrangler deploy`).
 
 `wrangler.jsonc` names the resources:

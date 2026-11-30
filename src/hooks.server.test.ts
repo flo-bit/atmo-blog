@@ -48,6 +48,15 @@ describe('hooks.server security and caching headers', () => {
 		}
 	});
 
+	it('sends the former address to the new one without running the app', async () => {
+		authHandle.mockClear();
+		const event = { url: new URL('https://dev.atmo.blog/profile/alice/article/1?x=1') };
+		const res = await handle({ event, resolve: vi.fn() } as never);
+		expect(res.status).toBe(308);
+		expect(res.headers.get('location')).toBe('https://atmo.blog/profile/alice/article/1?x=1');
+		expect(authHandle).not.toHaveBeenCalled();
+	});
+
 	it('preserves explicit Cache-Control on non-HTML public assets like RSS or OG images', async () => {
 		const res = await run({
 			path: '/profile/alice/publication/blog/rss.xml',

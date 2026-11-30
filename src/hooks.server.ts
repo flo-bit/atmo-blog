@@ -1,9 +1,13 @@
 import { getAuth } from '#lib/atproto/index.js';
 import { READ_HERE_COOKIE } from '#lib/inline.js';
+import { SITE_URL } from '#lib/site.js';
 import type { AtprotoAuth } from '@svelte-atproto/oauth/server';
 
 const PRIVATE_PATH =
 	/^\/(?:settings(?:\/|$)|write(?:\/|$)|publication\/new(?:\/|$)|api\/|oauth\/)|\/edit(?:\/|$)/;
+
+/** Where the site used to be. Its pages (not its static files) answer with the new address. */
+const FORMER_HOSTS = new Set(['dev.atmo.blog']);
 
 function appendVary(headers: Headers, value: string) {
 	const current = headers.get('vary');
@@ -16,6 +20,13 @@ function appendVary(headers: Headers, value: string) {
 }
 
 export const handle: AtprotoAuth['handle'] = async (input) => {
+	const { url } = input.event;
+	if (FORMER_HOSTS.has(url.hostname)) {
+		return new Response(null, {
+			status: 308,
+			headers: { location: `${SITE_URL}${url.pathname}${url.search}`, 'cache-control': 'no-store' }
+		});
+	}
 	const response = await getAuth().handle(input);
 	const headers = new Headers(response.headers);
 
