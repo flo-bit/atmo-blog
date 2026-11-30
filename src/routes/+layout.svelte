@@ -8,6 +8,7 @@
 		Button,
 		Icon,
 		IconRail,
+		LegalFooter,
 		LoginDialog,
 		Modal,
 		PageTitle,
@@ -17,6 +18,7 @@
 	} from '@atmo-dev/kit';
 	import { BookOpen, Compass, House, LogIn, Settings, SquarePen } from '@sketchyicons/svelte';
 	import { login, logout } from '@svelte-atproto/oauth/client';
+	import { legalFooterLinks } from '#lib/legal.js';
 	import { chosenScopes, loginPermissions } from '#lib/permissions.js';
 	import { SITE_NAME, profilePath } from '#lib/site.js';
 	import { composer, newPost, ui } from '#lib/ui.svelte.js';
@@ -28,7 +30,12 @@
 	setLinkEmbeds({ embeds: linkEmbeds });
 	let viewer = $derived(data.viewer);
 	let path = $derived(page.url.pathname);
+	let title = $derived(page.error ? `${page.status} ${page.error.message}` : page.data.pageTitle);
+	let ogTitle = $derived(title ? `${title} · ${SITE_NAME}` : SITE_NAME);
 	let description = $derived(page.error ? undefined : page.data.pageDescription);
+	let ogType = $derived(page.error ? 'website' : (page.data.ogType ?? 'website'));
+	let ogImage = $derived((!page.error && page.data.ogImage) || `${page.url.origin}/og.png`);
+	let ogImageAlt = $derived((!page.error && page.data.ogImageAlt) || title || SITE_NAME);
 	let own = $derived(viewer ? profilePath(viewer.handle) : undefined);
 	/** Reading a post: the page is the post's, and navigation steps back. */
 	let reading = $derived(page.route.id === '/profile/[actor]/article/[rkey]');
@@ -95,14 +102,19 @@
 <svelte:head>
 	<link rel="icon" href={favicon} />
 	{#if description}<meta name="description" content={description} />{/if}
-	<meta property="og:image" content={page.data.ogImage ?? `${page.url.origin}/og.png`} />
+	<meta property="og:site_name" content={SITE_NAME} />
+	<meta property="og:type" content={ogType} />
+	<meta property="og:title" content={ogTitle} />
+	{#if description}<meta property="og:description" content={description} />{/if}
+	<meta property="og:url" content={`${page.url.origin}${path}`} />
+	<meta property="og:image" content={ogImage} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content={ogImageAlt} />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
-<PageTitle
-	title={page.error ? `${page.status} ${page.error.message}` : page.data.pageTitle}
-	siteName={SITE_NAME}
-/>
+<PageTitle {title} siteName={SITE_NAME} />
 <AtTags tags={page.error ? undefined : page.data.atTags} />
 
 <a
@@ -153,7 +165,34 @@
 		reading ? viewer && 'sm:ml-18 sm:pointer-fine:ml-0' : 'sm:ml-18'
 	]}
 >
+	{#if !viewer && reading}
+		<nav
+			aria-label="Site"
+			class="mx-auto flex w-full max-w-2xl items-center justify-between px-5 pt-5 text-sm text-base-500 sm:px-6"
+		>
+			<div class="flex items-center gap-4">
+				<a
+					href="/"
+					class="rounded-sm font-semibold text-base-900 hover:text-accent-700 dark:text-base-100 dark:hover:text-accent-300"
+					>{SITE_NAME}</a
+				>
+				<a href="/discover" class="rounded-sm hover:text-base-950 dark:hover:text-base-50"
+					>Discover</a
+				>
+			</div>
+			<button
+				type="button"
+				onclick={() => (ui.login = true)}
+				class="cursor-pointer rounded-sm font-medium hover:text-base-950 dark:hover:text-base-50"
+			>
+				Sign in
+			</button>
+		</nav>
+	{/if}
 	{@render children()}
+	{#if !writing}
+		<LegalFooter links={legalFooterLinks} class="mt-auto px-5" />
+	{/if}
 </main>
 
 {#if !reading && !writing}
