@@ -23,9 +23,9 @@ function localKitPath() {
 		'dist/index.js',
 		'dist/index.d.ts',
 		'dist/theme.css',
-		'dist/events.js',
-		'dist/events-data.js',
-		'dist/events-editor.js'
+		'dist/articles.js',
+		'dist/articles-data.js',
+		'dist/events-card.js'
 	]) {
 		if (!existsSync(join(directory, file))) {
 			throw new Error(

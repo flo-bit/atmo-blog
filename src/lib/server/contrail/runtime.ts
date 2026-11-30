@@ -11,7 +11,7 @@ const initialized = new WeakMap<D1Database, Promise<void>>();
 export async function initIndex(db: D1Database) {
 	let ready = initialized.get(db);
 	if (!ready) {
-		ready = contrail.init(db, { deferModerationPolicyJob: true }).catch((cause) => {
+		ready = contrail.init(db).catch((cause) => {
 			initialized.delete(db);
 			throw cause;
 		});

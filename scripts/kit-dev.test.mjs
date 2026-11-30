@@ -63,7 +63,7 @@ function kit(directory, source) {
 	write(join(directory, 'dist/index.js'), `export const source = '${source}';\n`);
 	write(join(directory, 'dist/index.d.ts'), 'export declare const source: string;\n');
 	write(join(directory, 'dist/theme.css'), '/* fixture theme */\n');
-	for (const file of ['events.js', 'events-data.js', 'events-editor.js']) {
+	for (const file of ['articles.js', 'articles-data.js', 'events-card.js']) {
 		write(join(directory, 'dist', file), 'export {};\n');
 	}
 }
