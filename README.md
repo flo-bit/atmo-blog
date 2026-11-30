@@ -92,12 +92,15 @@ pnpm build
 | `/discover`                                                               | Recent posts that people recommend              |
 | `/profile/{actor}`                                                        | An account's blogs, or its only one             |
 | `/profile/{actor}/publication/{rkey}`                                     | A publication and all its posts                 |
+| `/profile/{actor}/publication/{rkey}/rss.xml`                             | The publication's RSS 2.0 feed                  |
 | `/profile/{actor}/article/{rkey}`                                         | A post; one made elsewhere, or a redirect to it |
 | `/profile/{actor}/article/{rkey}/edit`                                    | Editing a post (author only)                    |
 | `/profile/{actor}/article/{rkey}/og.png`                                  | The post's link preview card                    |
 | `/publication/new`, `/profile/{actor}/publication/{rkey}/edit`            | Creating and editing a publication              |
 | `/write/new?publication={rkey}`, `/write/{draft}`                         | Writing a new post                              |
 | `/settings`                                                               | Reading here, and the author's say over it      |
+| `/data`, `/terms`, `/privacy`, `/imprint`                                 | Data summary and legal pages                    |
+| `/sitemap.xml`                                                            | Sitemap of public pages and native blogs/posts  |
 | `/profile/{actor}/publication/{rkey}/article/{rkey}`                      | Redirects to the post (its address on record)   |
 | `/.well-known/site.standard.publication/profile/{did}/publication/{rkey}` | Publication verification                        |
 
@@ -185,10 +188,11 @@ When a post is shown here:
 
 ### Markdown
 
-CommonMark, `~~strikethrough~~`, tables, footnotes (`[^1]`), task lists (`- [ ]`) and math
-(`$x^2$` in a line, `$$` on lines of their own). A newline inside a paragraph wraps; a line break is
-`\` at the end of a line. A link alone in its own paragraph becomes an embed (posts, profiles,
-YouTube, GIFs, events, and other posts here). Raw HTML is shown as text.
+CommonMark, `~~strikethrough~~`, `==highlights==`, callouts (blockquotes beginning with `[!NOTE]`,
+`[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`), tables, footnotes (`[^1]`), task lists
+(`- [ ]`) and math (`$x^2$` in a line, `$$` on lines of their own). A newline inside a paragraph
+wraps; a line break is `\` at the end of a line. A link alone in its own paragraph becomes an embed
+(posts, profiles, YouTube, GIFs, events, and other posts here). Raw HTML is shown as text.
 
 Pasting a whole Markdown file works: front matter is dropped, and its `title` or a leading
 `# Heading` becomes the post title when there is none yet.
@@ -201,12 +205,23 @@ load when a formula uses them. The editor shows code and TeX as their source.
 ## Permissions
 
 Sign-in asks for `include:site.standard.authFull`, standard.site's published permission set
-(publications, documents, and its subscriptions and recommendations, which this app does not
-write beyond those), `repo:blog.atmo.settings` for the account's settings record, and
-`blob:image/*` for uploads. A session from before the settings permission is asked for it on
-`/settings`. The optional, initially selected “Post to
-Bluesky” permission requests `include:app.bsky.authCreatePosts`; authors who skipped it can
-allow it later when announcing a post.
+(publications, documents, subscriptions and recommendations), `repo:blog.atmo.settings` for the
+account's settings record, and `blob:image/*` for uploads. A session from before the settings
+permission is asked for it on `/settings`. The optional, initially selected “Post to Bluesky”
+permission requests `include:app.bsky.authCreatePosts`; authors who skipped it can allow it later
+when announcing a post.
+
+## Moderation and caching
+
+- Self-labels (`com.atproto.label.defs#selfLabels`) on publications and documents, and account
+  labels on Bluesky profiles, are enforced across article pages, publication pages, profiles,
+  Discover, RSS feeds, sitemap, and generated OG cards (`src/lib/moderation.ts`). Labeled adult or
+  graphic content is excluded from Discover and OG cards and gated behind a click-to-reveal warning.
+- Report links on posts, publications, and profiles open an email report dialog addressed to
+  `reports@atmo.social`.
+- `src/hooks.server.ts` attaches baseline security headers (`X-Content-Type-Options`,
+  `Referrer-Policy`, `X-Frame-Options`) and sets `Cache-Control: private, no-store` on signed-in,
+  `read-here`, cookie-setting, and private routes (with `Vary: Cookie` on HTML).
 
 ## Comments, recommendations, subscriptions
 
