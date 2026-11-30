@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { Did } from '@atcute/lexicons';
+import { getDialect, type Database } from '@atmo-dev/contrail';
 import { loadMiniDoc } from '@svelte-atproto/oauth/helper';
 import { loadBskyProfile } from '@svelte-atproto/oauth/bsky';
 import {
@@ -18,14 +19,24 @@ import {
 } from '@atmo-dev/kit/articles-data';
 
 import { parseInline, type Inline } from '../inline.js';
-import { PAGE_SIZE, SETTINGS } from '../site.js';
+import { extractAccountLabels, extractSelfLabels } from '../moderation.js';
+import { PAGE_SIZE, RECOMMEND, SETTINGS } from '../site.js';
 import { getIndexed, listIndexed, queryIndex } from './contrail/records.js';
+import { index } from './contrail/runtime.js';
+import { cachedRead } from './edge-cache.js';
 import { readable } from './external.js';
 
 export type Actor = { did: Did; handle: string; pds: string };
-export type Profile = { did: Did; handle: string; displayName?: string; avatar?: string };
+export type Profile = {
+	did: Did;
+	handle: string;
+	displayName?: string;
+	avatar?: string;
+	labels?: string[];
+};
 
 const TTL = 5 * 60 * 1000;
+const EDGE_TTL_SECONDS = 5 * 60;
 /** Bridged accounts aren't blog authors here, regardless of their document format. */
 export const isBridgy = (handle: string, pds: string) =>
 	pds === 'https://atproto.brid.gy' || /(?:^|\.)brid\.gy$/i.test(handle);
@@ -45,9 +56,12 @@ export async function loadActor(identifier: string): Promise<Actor> {
 	if (!/^(did:[a-z]+:[a-z0-9._:%-]+|[a-z0-9-]+(\.[a-z0-9-]+)+)$/.test(key)) error(404, 'Not found');
 	const cached = actors.get(key);
 	if (cached && Date.now() - cached.at < TTL) return cached.actor;
-	let doc;
+	let doc: { did: Did; handle: string; pds: string } | null;
 	try {
-		doc = await loadMiniDoc(key);
+		doc = await cachedRead(`actor/${key}`, EDGE_TTL_SECONDS, async () => {
+			const loaded = await loadMiniDoc(key);
+			return loaded ? { did: loaded.did, handle: loaded.handle, pds: loaded.pds } : null;
+		});
 	} catch {
 		error(502, 'Could not look up this account');
 	}
@@ -65,14 +79,54 @@ export async function loadActor(identifier: string): Promise<Actor> {
 	return actor;
 }
 
-export async function loadProfile(actor: Actor): Promise<Profile> {
-	const profile = await loadBskyProfile(actor.did).catch(() => undefined);
+const BSKY_APPVIEW = 'https://public.api.bsky.app';
+
+async function fetchProfileStrict(actor: Actor): Promise<Profile> {
+	const url = new URL('/xrpc/app.bsky.actor.getProfile', BSKY_APPVIEW);
+	url.searchParams.set('actor', actor.did);
+	const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+	// 400/404 means the account genuinely has no Bluesky profile; anything else is transient.
+	if (response.status === 400 || response.status === 404) {
+		return { did: actor.did, handle: actor.handle };
+	}
+	if (!response.ok) throw new Error(`Profile lookup failed (${response.status})`);
+	const data = (await response.json()) as {
+		displayName?: unknown;
+		avatar?: unknown;
+		labels?: unknown;
+	};
+	const labels = extractAccountLabels(data.labels);
 	return {
 		did: actor.did,
 		handle: actor.handle,
-		...(profile?.displayName ? { displayName: profile.displayName } : {}),
-		...(profile?.avatar ? { avatar: profile.avatar } : {})
+		...(typeof data.displayName === 'string' && data.displayName
+			? { displayName: data.displayName }
+			: {}),
+		...(typeof data.avatar === 'string' && data.avatar ? { avatar: data.avatar } : {}),
+		...(labels.length ? { labels } : {})
 	};
+}
+
+export async function loadProfile(
+	actor: Actor,
+	options: { strict?: boolean } = {}
+): Promise<Profile> {
+	if (options.strict) {
+		return cachedRead(`profile/${actor.did}`, EDGE_TTL_SECONDS, () => fetchProfileStrict(actor));
+	}
+	const profile = await cachedRead(`profile/${actor.did}`, EDGE_TTL_SECONDS, async () => {
+		const loaded = await loadBskyProfile(actor.did).catch(() => undefined);
+		if (!loaded) return null;
+		const labels = extractAccountLabels(loaded.labels);
+		return {
+			did: actor.did,
+			handle: actor.handle,
+			...(loaded.displayName ? { displayName: loaded.displayName } : {}),
+			...(loaded.avatar ? { avatar: loaded.avatar } : {}),
+			...(labels.length ? { labels } : {})
+		} satisfies Profile;
+	}).catch(() => null);
+	return profile ?? { did: actor.did, handle: actor.handle };
 }
 
 type Listed = { uri: string; value: unknown };
@@ -175,13 +229,21 @@ export async function getPublication(actor: Actor, rkey: string): Promise<Public
 	return parsePublication(actor.did, rkey, await getRecord(actor, PUBLICATION, rkey));
 }
 
-export type IndexedPublication = Publication & { count: number };
+export type IndexedPublication = Publication & { count: number; labels?: string[] };
 
 /** Including external publications. Counts come from Contrail's reverse relation. */
 export async function listAllPublications(actor: Actor): Promise<IndexedPublication[]> {
 	return (await listIndexed(actor.did, PUBLICATION, 5)).flatMap((record) => {
 		const publication = parseAnyPublication(actor.did, record.rkey, record.value);
-		return publication ? [{ ...publication, count: record.counts?.document ?? 0 }] : [];
+		if (!publication) return [];
+		const labels = extractSelfLabels(record.value);
+		return [
+			{
+				...publication,
+				count: record.counts?.document ?? 0,
+				...(labels.length ? { labels } : {})
+			}
+		];
 	});
 }
 
@@ -191,7 +253,13 @@ export async function getAnyPublication(
 ): Promise<IndexedPublication | null> {
 	const record = await getIndexed(actor.did, PUBLICATION, rkey);
 	const publication = parseAnyPublication(actor.did, rkey, record?.value);
-	return publication ? { ...publication, count: record?.counts?.document ?? 0 } : null;
+	if (!publication) return null;
+	const labels = extractSelfLabels(record?.value);
+	return {
+		...publication,
+		count: record?.counts?.document ?? 0,
+		...(labels.length ? { labels } : {})
+	};
 }
 
 /** A post in a list. `readable`: made elsewhere, in a format this site can show. */
@@ -201,15 +269,18 @@ export function publicationPost(
 	rkey: string,
 	value: unknown
 ): Post | null {
+	const labels = extractSelfLabels(value);
+	const extra = labels.length ? { labels } : {};
 	if (publication.url) {
 		const post = parseExternalDocument(rkey, value, publication);
-		return post && readable(value) ? { ...post, readable: true } : post;
+		if (!post) return null;
+		return readable(value) ? { ...post, readable: true, ...extra } : { ...post, ...extra };
 	}
 	const article = parseArticle(actor.did, rkey, value);
-	return article ? articleSummary(article) : null;
+	return article ? { ...articleSummary(article), ...extra } : null;
 }
 
-export type Post = ArticleSummary & { readable?: boolean };
+export type Post = ArticleSummary & { readable?: boolean; labels?: string[] };
 
 /** One newest-first page from the publication's indexed document relation. */
 export async function publicationPosts(actor: Actor, publication: Publication, cursor?: string) {
@@ -242,4 +313,48 @@ export async function getArticle(actor: Actor, rkey: string): Promise<Article | 
 export async function loadInline(actor: Pick<Actor, 'did'>): Promise<Inline> {
 	const record = await getIndexed(actor.did, SETTINGS, 'self');
 	return parseInline((record?.value as { inline?: unknown } | undefined)?.inline);
+}
+
+/** Batched `blog.atmo.settings` lookup across multiple authors in one index query. */
+export async function listInlineSettings(dids: readonly string[]): Promise<Map<string, Inline>> {
+	const unique = [...new Set(dids)];
+	const result = new Map<string, Inline>();
+	if (!unique.length) return result;
+	const uris = unique.map((did) => `at://${did}/${SETTINGS}/self`);
+	const { records } = await queryIndex(SETTINGS, {
+		limit: uris.length,
+		source: { conditions: [`r.uri IN (${uris.map(() => '?').join(', ')})`], params: uris }
+	});
+	for (const record of records) {
+		result.set(record.did, parseInline((record.value as { inline?: unknown } | undefined)?.inline));
+	}
+	for (const did of unique) {
+		if (!result.has(did)) result.set(did, 'readers');
+	}
+	return result;
+}
+
+/** Which of `documentUris` (a single page of posts) `did` currently recommends, in one query. */
+export async function listRecommendedForUris(
+	did: string,
+	documentUris: readonly string[]
+): Promise<string[]> {
+	const unique = [...new Set(documentUris)];
+	if (!unique.length) return [];
+	const { db } = await index();
+	const docField = getDialect(db as unknown as Database).jsonExtract('r.record', 'document');
+	const { records } = await queryIndex(RECOMMEND, {
+		did,
+		limit: Math.min(200, unique.length * 4),
+		source: {
+			conditions: [`${docField} IN (${unique.map(() => '?').join(', ')})`],
+			params: unique
+		}
+	});
+	const matched = new Set<string>();
+	for (const record of records) {
+		const doc = (record.value as { document?: unknown } | undefined)?.document;
+		if (typeof doc === 'string') matched.add(doc);
+	}
+	return [...matched];
 }

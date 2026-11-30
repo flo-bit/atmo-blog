@@ -176,7 +176,12 @@ describe('blog index', () => {
 		// Served from the stored ranking for an hour, then worked out again.
 		const at = now / 1000;
 		const minutes = (count: number) => at + count * 60_000;
-		expect(await hotRanking(db, contrail.config, at)).toHaveLength(2);
+		const [first, second] = await Promise.all([
+			hotRanking(db, contrail.config, at),
+			hotRanking(db, contrail.config, at)
+		]);
+		expect(first).toHaveLength(2);
+		expect(second).toEqual(first);
 		await ingestRecords(db, [recommend('none', 'a')], contrail.config);
 		expect(await hotRanking(db, contrail.config, minutes(59))).toHaveLength(2);
 		expect(await hotRanking(db, contrail.config, minutes(61))).toHaveLength(3);

@@ -242,4 +242,29 @@ describe('article OG route', () => {
 		await expect(GET(evt())).rejects.toMatchObject({ status: 404 });
 		expect(storage.objects.size).toBe(0);
 	});
+
+	it('falls back to static preview without spending quota when strict profile lookup fails', async () => {
+		mockProfile.mockRejectedValueOnce(new Error('AppView 503'));
+		const res = await GET(evt());
+		expect(res.status).toBe(200);
+		expect(res.headers.get('x-og-fallback')).toBe('1');
+		expect(storage.objects.size).toBe(0);
+		expect(attempts()).toBe(0);
+	});
+
+	it('falls back to static preview for self-labeled adult or hidden posts', async () => {
+		mockIndexed.mockResolvedValue(
+			post({
+				labels: {
+					$type: 'com.atproto.label.defs#selfLabels',
+					values: [{ val: 'porn' }]
+				}
+			})
+		);
+		const res = await GET(evt());
+		expect(res.status).toBe(200);
+		expect(res.headers.get('x-og-fallback')).toBe('1');
+		expect(storage.objects.size).toBe(0);
+		expect(attempts()).toBe(0);
+	});
 });

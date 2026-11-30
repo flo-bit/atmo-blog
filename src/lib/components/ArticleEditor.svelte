@@ -89,10 +89,18 @@
 	});
 	$effect(() => {
 		const hidden = () => document.visibilityState === 'hidden' && flush();
+		const beforeUnload = (event: BeforeUnloadEvent) => {
+			if (status === 'publishing' || timer) {
+				flush();
+				event.preventDefault();
+			}
+		};
 		window.addEventListener('pagehide', flush);
+		window.addEventListener('beforeunload', beforeUnload);
 		document.addEventListener('visibilitychange', hidden);
 		return () => {
 			window.removeEventListener('pagehide', flush);
+			window.removeEventListener('beforeunload', beforeUnload);
 			document.removeEventListener('visibilitychange', hidden);
 		};
 	});
@@ -203,6 +211,26 @@
 		}
 	}
 
+	function exportMarkdown() {
+		const frontMatter: string[] = [];
+		if (title.trim()) frontMatter.push(`title: ${JSON.stringify(title.trim())}`);
+		if (description.trim()) frontMatter.push(`description: ${JSON.stringify(description.trim())}`);
+		const markdown = frontMatter.length ? `---\n${frontMatter.join('\n')}\n---\n\n${text}` : text;
+		const slug =
+			title
+				.trim()
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, '-')
+				.replace(/^-|-$/g, '')
+				.slice(0, 60) || 'draft';
+		const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+		const anchor = document.createElement('a');
+		anchor.href = url;
+		anchor.download = `${slug}.md`;
+		anchor.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
 	async function discard() {
 		if (!confirm(initial.rkey ? 'Discard your unpublished changes?' : 'Delete this draft?')) return;
 		clearTimeout(timer);
@@ -252,6 +280,9 @@
 				{/if}
 			{/snippet}
 			{#snippet actions()}
+				{#if title.trim() || text.trim()}
+					<Button variant="ghost" size="sm" onclick={exportMarkdown}>Export .md</Button>
+				{/if}
 				{#if saved}
 					<Button variant="ghost" size="sm" onclick={discard}>
 						{initial.rkey ? 'Discard changes' : 'Delete draft'}

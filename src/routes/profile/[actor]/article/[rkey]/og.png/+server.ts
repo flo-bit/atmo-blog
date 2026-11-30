@@ -6,6 +6,7 @@ import {
 	documentPublication,
 	parseArticle
 } from '@atmo-dev/kit/articles-data';
+import { extractSelfLabels, shouldExcludeFromPublicFeeds } from '#lib/moderation.js';
 import { getIndexed } from '#lib/server/contrail/records.js';
 import { imageVersion, serveOgImage } from '#lib/server/og/cache.js';
 import { IMAGE_PLACEHOLDERS, withOgRenderer } from '#lib/server/og/takumi.js';
@@ -26,7 +27,41 @@ export const GET: RequestHandler = async ({ params, request, fetch: localFetch }
 	// A post made elsewhere has its own site's preview.
 	const article = publication && !publication.url && parseArticle(actor.did, params.rkey, record);
 	if (!publication || !article) error(404, 'Not found');
-	const profile = await loadProfile(actor);
+
+	const fallback = async () => {
+		// Use asset-first delivery, never recurse through this renderer.
+		// Do not forward the post's conditional headers to the static asset.
+		const assetRequest = new Request(new URL('/og.png', request.url), {
+			method: request.method === 'HEAD' ? 'HEAD' : 'GET'
+		});
+		const asset = env.ASSETS
+			? await env.ASSETS.fetch(assetRequest)
+			: await localFetch(assetRequest);
+		if (!asset.ok) error(503, 'Preview temporarily unavailable');
+		const headers = new Headers(asset.headers);
+		// A fallback must never validate as the post's image, nor linger for an
+		// hour after the budget resets or a concurrent generation finishes.
+		headers.delete('etag');
+		headers.delete('last-modified');
+		headers.set('Cache-Control', 'public, max-age=60, s-maxage=60');
+		headers.set('X-OG-Fallback', '1');
+		return new Response(asset.body, { status: 200, headers });
+	};
+
+	// Fail closed to the short-lived static preview on a transient profile lookup error
+	// instead of caching a handle-only card for 90 days and spending generation quota.
+	let profile;
+	try {
+		profile = await loadProfile(actor, { strict: true });
+	} catch (cause) {
+		console.error('[og] profile lookup failed; using static preview', cause);
+		return fallback();
+	}
+
+	// Never bake moderated/adult/graphic covers or titles into public link preview cards.
+	if (shouldExcludeFromPublicFeeds(extractSelfLabels(record), publication.labels, profile.labels)) {
+		return fallback();
+	}
 
 	const content = {
 		title: article.title.slice(0, 280),
@@ -42,25 +77,7 @@ export const GET: RequestHandler = async ({ params, request, fetch: localFetch }
 		request,
 		createdAt: article.publishedAt,
 		waitUntil,
-		fallback: async () => {
-			// Use asset-first delivery, never recurse through this renderer.
-			// Do not forward the post's conditional headers to the static asset.
-			const assetRequest = new Request(new URL('/og.png', request.url), {
-				method: request.method === 'HEAD' ? 'HEAD' : 'GET'
-			});
-			const asset = env.ASSETS
-				? await env.ASSETS.fetch(assetRequest)
-				: await localFetch(assetRequest);
-			if (!asset.ok) error(503, 'Preview temporarily unavailable');
-			const headers = new Headers(asset.headers);
-			// A fallback must never validate as the post's image, nor linger for an
-			// hour after the budget resets or a concurrent generation finishes.
-			headers.delete('etag');
-			headers.delete('last-modified');
-			headers.set('Cache-Control', 'public, max-age=60, s-maxage=60');
-			headers.set('X-OG-Fallback', '1');
-			return new Response(asset.body, { status: 200, headers });
-		},
+		fallback,
 		render: async () => {
 			// JPEG keeps Takumi's fast path. The blurred backdrop only needs the 128px preset.
 			const photo = cover

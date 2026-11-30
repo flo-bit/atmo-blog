@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import {
 		Button,
+		Checkbox,
 		IconMaker,
 		Input,
 		Label,
@@ -20,6 +21,7 @@
 		type Publication
 	} from '@atmo-dev/kit/articles';
 	import { deletePublication, savePublication } from '../blog.remote.js';
+	import { deletePublicationDrafts } from '../drafts.js';
 	import { uploadImage } from '../images.js';
 	import { SITE_PALETTE, imageUrl, profilePath } from '../site.js';
 
@@ -28,6 +30,7 @@
 		did,
 		handle,
 		posts = 0,
+		showInDiscover = true,
 		then
 	}: {
 		/** The publication to edit; a new one otherwise. */
@@ -36,6 +39,8 @@
 		handle: string;
 		/** How many posts it has, to say so before deleting. */
 		posts?: number;
+		/** Whether this publication is currently eligible for Discover. */
+		showInDiscover?: boolean;
 		/** After creating: start writing instead of showing the publication. */
 		then?: 'write';
 	} = $props();
@@ -46,6 +51,8 @@
 	const startingTheme = untrack(() => publication?.theme ?? SITE_PALETTE);
 	let accent = $state<AccentColor>(startingTheme.accent);
 	let base = $state<BaseColor>(startingTheme.base);
+	const startingDiscover = untrack(() => showInDiscover);
+	let discoverable = $state(startingDiscover);
 	/** Written only when chosen: a publication that never chose keeps following the site. */
 	let recolored = $derived(accent !== startingTheme.accent || base !== startingTheme.base);
 	/** A newly picked icon, or `null` when the stored one was removed. */
@@ -87,14 +94,16 @@
 				name,
 				description: description.trim() ? description : undefined,
 				icon: icon ? await uploadImage(icon) : (icon ?? undefined),
-				theme: recolored ? { accent, base } : undefined
+				theme: recolored ? { accent, base } : undefined,
+				showInDiscover: discoverable !== startingDiscover ? discoverable : undefined
 			});
 			await goto(
 				then === 'write' ? `/write/new?publication=${rkey}` : publicationPath(handle, rkey),
 				{ invalidateAll: true }
 			);
-		} catch {
-			problem = 'Saving failed. Try again.';
+		} catch (error) {
+			const message = (error as { body?: { message?: string } })?.body?.message;
+			problem = message ?? (error instanceof Error ? error.message : 'Saving failed. Try again.');
 			busy = undefined;
 		}
 	}
@@ -109,9 +118,11 @@
 		problem = '';
 		try {
 			await deletePublication({ rkey: publication.rkey });
+			await deletePublicationDrafts(did, publication.rkey).catch(() => {});
 			await goto(profilePath(handle), { invalidateAll: true });
-		} catch {
-			problem = 'Deleting failed. Try again.';
+		} catch (error) {
+			const message = (error as { body?: { message?: string } })?.body?.message;
+			problem = message ?? (error instanceof Error ? error.message : 'Deleting failed. Try again.');
 			busy = undefined;
 		}
 	}
@@ -157,6 +168,19 @@
 		/>
 	</div>
 	<PalettePicker bind:accent bind:base />
+	<label class="flex cursor-pointer items-start gap-3">
+		<Checkbox
+			checked={discoverable}
+			onchange={(event) => (discoverable = event.currentTarget.checked)}
+			class="mt-0.5"
+		/>
+		<span>
+			<span class="block text-sm font-medium">Show in Discover</span>
+			<span class="block text-sm text-base-600 dark:text-base-400">
+				Allow recommended posts from this publication to appear on the landing page and Discover.
+			</span>
+		</span>
+	</label>
 	{#if problem}<p role="alert" class="text-sm text-red-700 dark:text-red-400">{problem}</p>{/if}
 	<div class="flex items-center gap-2">
 		<Button type="submit" loading={busy === 'save'}>{publication ? 'Save' : 'Create'}</Button>

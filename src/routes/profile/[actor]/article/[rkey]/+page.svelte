@@ -13,7 +13,9 @@
 	import { deleteArticle } from '#lib/blog.remote.js';
 	import MathStyles from '#lib/components/MathStyles.svelte';
 	import RecommendButton from '#lib/components/RecommendButton.svelte';
+	import ReportModal from '#lib/components/ReportModal.svelte';
 	import StandardBody from '#lib/components/StandardBody.svelte';
+	import { evaluateModeration } from '#lib/moderation.js';
 	import { hostOf, imageUrl, profilePath } from '#lib/site.js';
 	import { announce, canComment, comment, composer, share } from '#lib/ui.svelte.js';
 
@@ -26,9 +28,15 @@
 	let site = $derived(external && article.url ? hostOf(article.url) : '');
 	let author = $derived(profile.displayName || profile.handle);
 	let cover = $derived(article.cover ? imageUrl(profile.did, article.cover) : undefined);
-	let deleting = $state(false);
+	let moderation = $derived(
+		evaluateModeration(data.recordLabels, publication.labels, profile.labels)
+	);
+	// Reset per-article UI state when SvelteKit reuses this route component across articles.
+	let deleting = $derived.by(() => (void article.rkey, false));
+	let problem = $derived.by(() => (void article.rkey, ''));
+	let revealed = $derived.by(() => (void article.rkey, false));
+	let reporting = $derived.by(() => (void article.rkey, false));
 	let hasMath = $derived(Object.keys(data.math).length > 0);
-	let problem = $state('');
 
 	// Offered once right after publishing, and when coming back from allowing it.
 	let offered = '';
@@ -51,8 +59,9 @@
 		try {
 			await deleteArticle({ rkey: article.rkey });
 			await goto(publicationPath(profile.handle, publication.rkey), { invalidateAll: true });
-		} catch {
-			problem = 'Deleting failed. Try again.';
+		} catch (error) {
+			const message = (error as { body?: { message?: string } })?.body?.message;
+			problem = message ?? (error instanceof Error ? error.message : 'Deleting failed. Try again.');
 			deleting = false;
 		}
 	}
@@ -61,114 +70,147 @@
 <svelte:head>
 	{#if external}<link rel="canonical" href={article.url} />
 	{:else}<link rel="site.standard.document" href={data.uri} />{/if}
-	<meta property="og:type" content="article" />
-	<meta property="og:title" content={article.title} />
-	{#if article.description}<meta property="og:description" content={article.description} />{/if}
 	<meta property="article:published_time" content={article.publishedAt} />
 </svelte:head>
 
 <PaletteApply accent={publication.theme?.accent} base={publication.theme?.base} />
 
 <div class="mx-auto w-full max-w-2xl px-5 pt-12 pb-24 sm:px-6">
-	<ArticleView
-		{article}
-		content={data.content}
-		subtitle={data.subtitle}
-		{cover}
-		{imageSrc}
-		code={data.code}
-		math={data.math}
-		embedData={data.embedData}
-	>
-		{#snippet byline()}
-			<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-				<a
-					href={publicationPath(profile.handle, publication.rkey)}
-					class="inline-flex min-w-0 items-center gap-2 rounded-sm font-medium hover:underline"
-				>
-					{#if publication.icon}
-						<PublicationIcon
-							name={publication.name}
-							src={imageUrl(profile.did, publication.icon, 'icon')}
-							size={28}
-						/>
-					{/if}
-					<span class="truncate">{publication.name}</span>
-				</a>
-				<span class="text-base-500">by</span>
-				<a
-					href={profilePath(profile.handle)}
-					class="inline-flex min-w-0 items-center gap-2 rounded-sm font-medium hover:underline"
-				>
-					<Avatar name={profile.handle} src={profile.avatar} size={24} />
-					<span class="truncate">{profile.handle}</span>
-				</a>
-			</span>
-		{/snippet}
-		{#snippet actions()}
-			{#if external}
-				<Button
-					variant="secondary"
-					size="sm"
-					href={article.url}
-					target="_blank"
-					rel="noopener noreferrer">Read on {site} ↗</Button
-				>
-			{:else if data.owner}
-				<Button
-					variant="secondary"
-					size="sm"
-					href="{articlePath(profile.handle, article.rkey)}/edit">Edit</Button
-				>
-				<Button variant="ghost" size="sm" loading={deleting} onclick={remove}>Delete</Button>
-			{/if}
-		{/snippet}
-		{#if external}
-			{#if external.incomplete}
-				<p class="mb-8 text-sm text-base-500">
-					Parts of this post only show on
+	{#if moderation.action === 'hide'}
+		<section class="rounded-lg border border-base-200 p-6 dark:border-base-800">
+			<h1 class="text-xl font-semibold">Content unavailable</h1>
+			<p class="mt-2 text-base-600 dark:text-base-400">{moderation.reasons[0]}</p>
+		</section>
+	{:else if moderation.action === 'warn' && !revealed}
+		<section class="rounded-lg border border-base-200 p-6 dark:border-base-800">
+			<p class="text-sm font-medium text-base-500">Content warning</p>
+			<h1 class="mt-1 text-2xl font-semibold tracking-tight">{article.title}</h1>
+			<p class="mt-2 text-base-600 dark:text-base-400">
+				This post is labeled: {moderation.reasons.join(', ')}.
+			</p>
+			<div class="mt-5 flex flex-wrap items-center gap-3">
+				<Button onclick={() => (revealed = true)}>Show post</Button>
+				<Button variant="ghost" href={publicationPath(profile.handle, publication.rkey)}>
+					Back to {publication.name}
+				</Button>
+			</div>
+		</section>
+	{:else}
+		<ArticleView
+			{article}
+			content={data.content}
+			subtitle={data.subtitle}
+			{cover}
+			{imageSrc}
+			code={data.code}
+			math={data.math}
+			embedData={data.embedData}
+		>
+			{#snippet byline()}
+				<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
 					<a
+						href={publicationPath(profile.handle, publication.rkey)}
+						class="inline-flex min-w-0 items-center gap-2 rounded-sm font-medium hover:underline"
+					>
+						{#if publication.icon}
+							<PublicationIcon
+								name={publication.name}
+								src={imageUrl(profile.did, publication.icon, 'icon')}
+								size={28}
+							/>
+						{/if}
+						<span class="truncate">{publication.name}</span>
+					</a>
+					<span class="text-base-500">by</span>
+					<a
+						href={profilePath(profile.handle)}
+						class="inline-flex min-w-0 items-center gap-2 rounded-sm font-medium hover:underline"
+					>
+						<Avatar name={profile.handle} src={profile.avatar} size={24} />
+						<span class="truncate">{profile.handle}</span>
+					</a>
+				</span>
+			{/snippet}
+			{#snippet actions()}
+				{#if external}
+					<Button
+						variant="secondary"
+						size="sm"
 						href={article.url}
 						target="_blank"
-						rel="noopener noreferrer"
-						class="rounded-sm underline underline-offset-2 hover:text-base-950 dark:hover:text-base-50"
-						>{site}</a
-					>.
-				</p>
+						rel="noopener noreferrer">Read on {site} ↗</Button
+					>
+				{:else if data.owner}
+					<Button
+						variant="secondary"
+						size="sm"
+						href="{articlePath(profile.handle, article.rkey)}/edit">Edit</Button
+					>
+					<Button variant="ghost" size="sm" loading={deleting} onclick={remove}>Delete</Button>
+				{/if}
+			{/snippet}
+			{#if external}
+				{#if external.incomplete}
+					<p class="mb-8 text-sm text-base-500">
+						Parts of this post only show on
+						<a
+							href={article.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="rounded-sm underline underline-offset-2 hover:text-base-950 dark:hover:text-base-50"
+							>{site}</a
+						>.
+					</p>
+				{/if}
+				<StandardBody
+					document={external.document}
+					baseUrl={article.url}
+					math={data.math}
+					code={data.code}
+				/>
 			{/if}
-			<StandardBody document={external.document} math={data.math} code={data.code} />
+		</ArticleView>
+		{#if problem}
+			<p role="alert" class="mt-3 text-sm text-red-700 dark:text-red-400">{problem}</p>
 		{/if}
-	</ArticleView>
-	{#if problem}
-		<p role="alert" class="mt-3 text-sm text-red-700 dark:text-red-400">{problem}</p>
-	{/if}
 
-	<div class="mt-14 flex flex-wrap items-center gap-3">
-		<RecommendButton
-			document={data.uri}
-			recommended={data.recommended}
-			count={data.recommendCount}
-		/>
-		<Button variant="secondary" onclick={() => share(profile.did, article)}>
-			<Icon img={Share} size={18} />Share
-		</Button>
-		{#if data.owner && !external && !article.bskyPost}
-			<Button variant="ghost" onclick={() => announce(profile.did, article)}>
-				Post on Bluesky to enable comments
-			</Button>
-		{/if}
-	</div>
-
-	{#if article.bskyPost}
-		<section aria-labelledby="comments-heading" class="mt-14">
-			<h2 id="comments-heading" class="mb-4 text-xl font-semibold tracking-tight">Comments</h2>
-			<PostComments
-				postUri={article.bskyPost}
-				oncomment={canComment(article) ? () => comment(article, author) : undefined}
-				refresh={composer.posted}
+		<div class="mt-14 flex flex-wrap items-center gap-3">
+			<RecommendButton
+				document={data.uri}
+				recommended={data.recommended}
+				count={data.recommendCount}
 			/>
-		</section>
+			<Button variant="secondary" onclick={() => share(profile.did, article)}>
+				<Icon img={Share} size={18} />Share
+			</Button>
+			{#if data.owner && !external && !article.bskyPost}
+				<Button variant="ghost" onclick={() => announce(profile.did, article)}>
+					Post on Bluesky to enable comments
+				</Button>
+			{/if}
+			{#if !data.owner}
+				<Button
+					variant="ghost"
+					size="sm"
+					class="ml-auto text-base-500"
+					onclick={() => (reporting = true)}>Report</Button
+				>
+			{/if}
+		</div>
+
+		{#if article.bskyPost}
+			<section aria-labelledby="comments-heading" class="mt-14">
+				<h2 id="comments-heading" class="mb-4 text-xl font-semibold tracking-tight">Comments</h2>
+				<PostComments
+					postUri={article.bskyPost}
+					oncomment={canComment(article) ? () => comment(article, author) : undefined}
+					refresh={composer.posted}
+				/>
+			</section>
+		{/if}
 	{/if}
 </div>
+
+<ReportModal bind:open={reporting} subjectUrl={page.url.href} kind="post" />
 
 {#if hasMath}<MathStyles />{/if}

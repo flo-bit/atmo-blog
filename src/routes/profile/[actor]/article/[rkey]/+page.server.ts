@@ -15,6 +15,7 @@ import {
 import { loadLinkEmbedData, type LinkEmbedData } from '@atmo-dev/kit';
 import type { RichTextDocument } from '@atmo-dev/kit/richtext';
 import { linkEmbeds } from '#lib/embeds.js';
+import { extractSelfLabels, shouldExcludeFromPublicFeeds } from '#lib/moderation.js';
 import { externalBody, type ExternalBody } from '#lib/server/external.js';
 import { renderArticle } from '#lib/server/rendered.js';
 import { inlineFor } from '#lib/server/publication.js';
@@ -32,6 +33,15 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 	const key = documentPublication(actor.did, record);
 	const publication = key ? await getAnyPublication(actor, key) : null;
 	if (!publication) error(404, 'Not found');
+
+	const recordLabels = extractSelfLabels(record);
+	const labelGated = shouldExcludeFromPublicFeeds(recordLabels, publication.labels);
+	// Start the viewer's recommendation lookup in parallel with article rendering and embeds.
+	const recommendedPromise = locals.did
+		? listLinks({ did: locals.did }, RECOMMEND, 'document', uri)
+				.then((links) => links.has(uri))
+				.catch(() => false)
+		: Promise.resolve(false);
 
 	let page: {
 		article: ArticleSummary;
@@ -67,8 +77,9 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 			code: body.code,
 			math: body.math,
 			images: [],
-			// No card is made for a post that lives elsewhere.
-			ogImage: post.cover ? imageUrl(actor.did, post.cover, 'full', 'jpeg') : undefined,
+			// No card is made for a post that lives elsewhere, nor for labeled posts.
+			ogImage:
+				!labelGated && post.cover ? imageUrl(actor.did, post.cover, 'full', 'jpeg') : undefined,
 			external: { document: body.document, incomplete: body.incomplete }
 		};
 	} else {
@@ -99,18 +110,20 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 			// Only images the record holds are loaded from the author's account.
 			images: article.images.map((image) => image.ref.$link),
 			// The handle, as in the address being shared; the card is the same under either.
-			ogImage: `${url.origin}${articlePath(actor.handle, params.rkey)}/og.png`
+			ogImage: labelGated
+				? undefined
+				: `${url.origin}${articlePath(actor.handle, params.rkey)}/og.png`
 		};
 	}
 
 	return {
 		pageTitle: page.article.title,
 		pageDescription: page.article.description,
+		ogType: 'article' as const,
 		uri,
 		publication,
-		recommended: locals.did
-			? (await listLinks({ did: locals.did }, RECOMMEND, 'document', uri)).has(uri)
-			: false,
+		recordLabels,
+		recommended: await recommendedPromise,
 		recommendCount: indexed?.counts?.recommend ?? 0,
 		...page
 	};

@@ -1,9 +1,10 @@
 import type { Cookies } from '@sveltejs/kit';
-import { publicationUri } from '@atmo-dev/kit/articles-data';
+import { documentUri, publicationUri } from '@atmo-dev/kit/articles-data';
 import { READ_HERE_COOKIE, showsInline, type ListedPost } from '../inline.js';
-import { RECOMMEND, SUBSCRIPTION } from '../site.js';
+import { SUBSCRIPTION } from '../site.js';
 import {
 	listLinks,
+	listRecommendedForUris,
 	loadInline,
 	publicationPosts,
 	type Actor,
@@ -34,23 +35,28 @@ export async function loadPublicationView(
 	const uri = publicationUri(actor.did, publication.rkey);
 	const { did } = viewer.locals;
 	const account = did ? { did } : null;
-	const [page, recommends, subscriptions, inline] = await Promise.all([
+	const [page, subscriptions, inline] = await Promise.all([
 		publicationPosts(actor, publication),
-		account ? listLinks(account, RECOMMEND, 'document').catch(() => undefined) : undefined,
 		account
 			? listLinks(account, SUBSCRIPTION, 'publication', uri).catch(() => undefined)
 			: undefined,
 		publication.url ? inlineFor(actor, viewer) : false
 	]);
-	const prefix = `at://${actor.did}/`;
+	const recommended =
+		did && page.posts.length
+			? await listRecommendedForUris(
+					did,
+					page.posts.map((post) => documentUri(actor.did, post.rkey))
+				).catch(() => [])
+			: [];
 	return {
 		uri,
 		publication,
 		posts: listed(page.posts, inline),
 		cursor: page.cursor,
 		total: publication.count,
-		/** The posts of this account the viewer recommends, as AT URIs. */
-		recommended: [...(recommends?.keys() ?? [])].filter((item) => item.startsWith(prefix)),
+		/** The posts on this page the viewer recommends, as AT URIs. */
+		recommended,
 		subscribed: !!subscriptions?.has(uri)
 	};
 }

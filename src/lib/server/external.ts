@@ -35,8 +35,9 @@ export function readable(record: unknown): boolean {
  * Blocks that only work on the post's own site: nothing is shown for them here. Raw HTML is
  * among them, since it is the author's site that vouches for it, not this one.
  */
-const ELSEWHERE_ONLY: ReadonlySet<BlockNode['type']> = new Set([
+const ELSEWHERE_ONLY: ReadonlySet<string> = new Set([
 	'html',
+	'htmlEmbed',
 	'unknown',
 	'leaflet.poll',
 	'leaflet.signup',

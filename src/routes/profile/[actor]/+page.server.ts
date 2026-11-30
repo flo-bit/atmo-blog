@@ -18,6 +18,9 @@ export const load: PageServerLoad = async ({ params, locals, cookies }) => {
 	}
 	return {
 		pageTitle: actor.handle,
+		pageDescription: publications.length
+			? `${publications.length} ${publications.length === 1 ? 'blog' : 'blogs'} by @${actor.handle} on atmo.blog.`
+			: `@${actor.handle} on atmo.blog.`,
 		atTags,
 		publications
 	};

@@ -15,6 +15,7 @@ import {
 	articleSummary,
 	baseColors,
 	documentPublication,
+	documentUri,
 	isBlobRef,
 	isImageBlob,
 	parseArticle,
@@ -28,6 +29,7 @@ import { needsPermissions } from '@svelte-atproto/oauth/permissions';
 import { getAuth } from './atproto/index.js';
 import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
+import { loadThumbnail } from './server/og/thumbnail.js';
 import { inlineFor, listed } from './server/publication.js';
 import {
 	getAnyPublication,
@@ -38,6 +40,7 @@ import {
 	getSourceRecord,
 	listEveryRecord,
 	listLinks,
+	listRecommendedForUris,
 	loadActor,
 	publicationPosts
 } from './server/repo.js';
@@ -49,7 +52,8 @@ import {
 	SETTINGS,
 	SETTINGS_WRITE,
 	SITE_URL,
-	SUBSCRIPTION
+	SUBSCRIPTION,
+	imageUrl
 } from './site.js';
 
 const rkey = v.pipe(v.string(), v.regex(RKEY));
@@ -155,7 +159,9 @@ export const savePublication = command(
 		/** Its colors, `null` for the site's own; otherwise they stay. */
 		theme: v.optional(
 			v.nullable(v.object({ accent: v.picklist(accentColors), base: v.picklist(baseColors) }))
-		)
+		),
+		/** Whether the publication's posts may appear in Discover feeds. */
+		showInDiscover: v.optional(v.boolean())
 	}),
 	async (input) => {
 		const { did, actor } = await viewer();
@@ -165,11 +171,17 @@ export const savePublication = command(
 			if (!(await sourcePublication(actor, key))) error(404, 'Publication not found');
 			existing = await getSourceRecord(actor, PUBLICATION, key);
 		}
-		await put(
-			PUBLICATION,
-			key,
-			build(() => publicationRecord({ ...input, did, rkey: key, existing, origin: SITE_URL }))
+		const record = build(() =>
+			publicationRecord({ ...input, did, rkey: key, existing, origin: SITE_URL })
 		);
+		if (input.showInDiscover !== undefined) {
+			const existingPrefs =
+				record.preferences && typeof record.preferences === 'object'
+					? (record.preferences as Record<string, unknown>)
+					: {};
+			record.preferences = { ...existingPrefs, showInDiscover: input.showInDiscover };
+		}
+		await put(PUBLICATION, key, record);
 		return { rkey: key };
 	}
 );
@@ -308,13 +320,21 @@ export const morePosts = query(
 		cursor: v.pipe(v.string(), v.maxLength(1024))
 	}),
 	async (input) => {
+		const event = getRequestEvent();
 		const actor = await loadActor(input.actor);
 		const publication = await getAnyPublication(actor, input.publication);
 		if (!publication) error(404, 'Not found');
 		const page = await publicationPosts(actor, publication, input.cursor);
-		const inline =
-			page.posts.some((post) => post.readable) && (await inlineFor(actor, getRequestEvent()));
-		return { posts: listed(page.posts, inline), cursor: page.cursor };
+		const [inline, recommended] = await Promise.all([
+			page.posts.some((post) => post.readable) ? inlineFor(actor, event) : false,
+			event.locals.did && page.posts.length
+				? listRecommendedForUris(
+						event.locals.did,
+						page.posts.map((post) => documentUri(actor.did, post.rkey))
+					).catch(() => [])
+				: []
+		]);
+		return { posts: listed(page.posts, inline), cursor: page.cursor, recommended };
 	}
 );
 
@@ -498,12 +518,35 @@ export const postToBluesky = command(
 				? parseExternalDocument(input.article.rkey, record, publication)
 				: parseArticle(author.did, input.article.rkey, record);
 			if (!shared) error(404, 'Post not found');
+			// Best-effort thumbnail upload so shared link cards keep the post's cover image.
+			let thumb: ArticleBlobRef | undefined;
+			if (shared.cover) {
+				const { locals } = getRequestEvent();
+				if (locals.client) {
+					try {
+						const bytes = await loadThumbnail(
+							imageUrl(author.did, shared.cover, 'thumbnail', 'jpeg'),
+							{ maxBytes: ARTICLE_LIMITS.coverBytes }
+						);
+						const copy = new Uint8Array(bytes.byteLength);
+						copy.set(bytes);
+						const uploaded = await locals.client.post('com.atproto.repo.uploadBlob', {
+							input: new Blob([copy], { type: 'image/jpeg' }),
+							signal: AbortSignal.timeout(10_000)
+						});
+						if (uploaded.ok && isBlobRef(uploaded.data.blob)) thumb = uploaded.data.blob;
+					} catch {
+						// Still post the link card without a thumbnail.
+					}
+				}
+			}
 			embed = {
 				$type: 'app.bsky.embed.external',
 				external: {
 					uri: shared.url ?? `${SITE_URL}${articlePath(author.did, shared.rkey)}`,
 					title: shared.title,
-					description: shared.description ?? ''
+					description: shared.description ?? '',
+					...(thumb ? { thumb } : {})
 				}
 			};
 		}

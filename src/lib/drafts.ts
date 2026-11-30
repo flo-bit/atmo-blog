@@ -69,6 +69,14 @@ export async function deleteDraft(id: string): Promise<void> {
 	for (const key of await done(images.index('draft').getAllKeys(id))) images.delete(key);
 }
 
+/** Removes all local drafts (and their stored images) belonging to a deleted publication. */
+export async function deletePublicationDrafts(did: string, publication: string): Promise<void> {
+	const drafts = await listDrafts(did);
+	for (const draft of drafts) {
+		if (draft.publication === publication) await deleteDraft(draft.id);
+	}
+}
+
 export async function addImage(draft: string, blob: Blob): Promise<string> {
 	const id = crypto.randomUUID();
 	await done((await store('images', 'readwrite')).put({ id, draft, blob } satisfies StoredImage));

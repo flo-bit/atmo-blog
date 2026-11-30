@@ -10,9 +10,8 @@ export const SITE_PALETTE = { accent: 'teal', base: 'zinc' } as const;
 export const DEV_PORT = 5540;
 
 /**
- * standard.site's own permission set covers publications and documents (and its subscriptions
- * and recommendations, which this app does not write). The app's own settings record and
- * uploads are asked for separately.
+ * standard.site's own permission set covers publications, documents, subscriptions and
+ * recommendations. The app's own settings record and uploads are asked for separately.
  */
 export const SETTINGS = 'blog.atmo.settings';
 /** The account's settings record for this app. */

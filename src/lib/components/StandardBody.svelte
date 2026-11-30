@@ -1,20 +1,24 @@
 <script lang="ts">
-	import { Button, LinkEmbed, safeHttpUrl, safeLinkHref } from '@atmo-dev/kit';
+	import { Button, LinkEmbed, safeHttpUrl } from '@atmo-dev/kit';
 	import { ArticleCodeBlock, articleClass, articleCodeKey } from '@atmo-dev/kit/articles';
 	import { socialPostUrl } from '@atmo-dev/kit/social';
 	import { StandardDocument } from '@standard-reader/renderer-svelte';
 	import type { SvelteComponents } from '@standard-reader/renderer-svelte';
 	import type { StandardSiteDocument } from '@standard-reader/renderer-core';
 	import type { Snippet } from 'svelte';
+	import { resolveExternalHref } from '../inline.js';
 
 	// The text of a post made elsewhere (Leaflet, pckt, Offprint, …), in this site's article
 	// typography. Blocks that only work on the post's own site are left out: the page says so.
 	let {
 		document,
+		baseUrl,
 		math = {},
 		code: highlighted = {}
 	}: {
 		document: StandardSiteDocument;
+		/** Original URL of the external post, for resolving relative links inside it. */
+		baseUrl?: string;
 		/** Formulas as KaTeX markup, by their source; inserted as is. */
 		math?: Record<string, string>;
 		/** Code blocks as highlight.js markup, by `articleCodeKey`; inserted as is. */
@@ -228,12 +232,12 @@
 	>
 {/snippet}
 {#snippet link({ href, children }: Of<Shared['link']>)}
-	{@const url = safeLinkHref(href)}
+	{@const url = resolveExternalHref(href, baseUrl)}
 	{#if url}
 		<a
 			href={url}
-			target={url.startsWith('/') || url.startsWith('#') ? undefined : '_blank'}
-			rel="noopener noreferrer nofollow ugc"
+			target={url.startsWith('#') ? undefined : '_blank'}
+			rel={url.startsWith('#') ? undefined : 'noopener noreferrer nofollow ugc'}
 			class={linkClass}>{@render children()}</a
 		>
 	{:else}{@render children()}{/if}

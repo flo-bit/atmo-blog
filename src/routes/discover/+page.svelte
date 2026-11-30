@@ -15,9 +15,19 @@
 	{:else}
 		<p class="mt-8 text-base-500">No posts to show.</p>
 	{/if}
-	{#if data.next}
-		<div class="mt-6">
-			<Button variant="secondary" href="/discover?page={data.next}">More posts</Button>
-		</div>
+	{#if data.page > 1 || data.next}
+		<nav aria-label="Pagination" class="mt-6 flex items-center gap-3">
+			{#if data.page > 1}
+				<Button
+					variant="secondary"
+					href={data.page === 2 ? '/discover' : `/discover?page=${data.page - 1}`}
+				>
+					Previous
+				</Button>
+			{/if}
+			{#if data.next}
+				<Button variant="secondary" href="/discover?page={data.next}">More posts</Button>
+			{/if}
+		</nav>
 	{/if}
 </div>
