@@ -6,3 +6,5 @@ verifyDepsBeforeRun: false
 minimumReleaseAgeExclude:
   - '@atmo-dev/*'
   - '@svelte-atproto/*'
+patchedDependencies:
+  '@atmo-dev/kit@0.22.0': patches/@atmo-dev__kit@0.22.0.patch

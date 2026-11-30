@@ -52,8 +52,9 @@ const SIZES = {
 
 /**
  * Where an uploaded image loads from: Bluesky's image CDN, which serves any account's image
- * blobs resized and cached. `thumbnail` (up to 1000px) is for lists and cards, `icon` (128px,
- * square) for small icons, `full` (up to 2000px) for a post's own images.
+ * blobs resized and cached. `thumbnail` (up to 1000px on the long side) is for lists, cards
+ * and most images in posts, `icon` (128px, square) for small icons, `full` (the original
+ * size) for sharp screens.
  */
 export function imageUrl(
 	did: string,

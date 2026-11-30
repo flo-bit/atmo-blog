@@ -18,6 +18,8 @@ import { linkEmbeds } from '#lib/embeds.js';
 import { extractSelfLabels, shouldExcludeFromPublicFeeds } from '#lib/moderation.js';
 import { externalBody, type ExternalBody } from '#lib/server/external.js';
 import { renderArticle } from '#lib/server/rendered.js';
+import { cachedImageSizes } from '#lib/server/measure.js';
+import type { Dimensions } from '#lib/sized.js';
 import { inlineFor } from '#lib/server/publication.js';
 import { getIndexed } from '#lib/server/contrail/records.js';
 import { getAnyPublication, listLinks, loadActor } from '#lib/server/repo.js';
@@ -43,6 +45,15 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 				.catch(() => false)
 		: Promise.resolve(false);
 
+	// Sizes the record does not give are measured once per version of the post.
+	const sizesKey = indexed?.cid ? `${uri}@${indexed.cid}` : undefined;
+	const measure = (cids: (string | undefined)[]) =>
+		cachedImageSizes(
+			sizesKey,
+			actor.did,
+			cids.filter((cid): cid is string => !!cid)
+		).catch(() => ({}));
+
 	let page: {
 		article: ArticleSummary;
 		subtitle?: string;
@@ -54,8 +65,10 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 		/** What the links shown as embeds show, so that they are part of the page. */
 		embedData?: LinkEmbedData;
 		images: string[];
+		/** The size of its images, by CID (or address), so that their space is kept. */
+		sizes: Record<string, Dimensions>;
 		/** A post made elsewhere, shown here. */
-		external?: Pick<ExternalBody, 'document' | 'incomplete'>;
+		external?: Pick<ExternalBody, 'document' | 'incomplete' | 'lead'>;
 		/** The image of its link preview. */
 		ogImage?: string;
 	};
@@ -69,6 +82,7 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 			(await inlineFor(actor, { locals, cookies })) &&
 			externalBody(record, actor.did, post.description);
 		if (!body) redirect(307, post.url, { external: true });
+		const measured = await measure([post.cover, ...body.unsized]);
 		page = {
 			article: post,
 			subtitle: post.description,
@@ -77,20 +91,26 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 			code: body.code,
 			math: body.math,
 			images: [],
+			// A measured size is real pixels; the record's may be proportions only.
+			sizes: { ...body.sizes, ...measured },
 			// No card is made for a post that lives elsewhere, nor for labeled posts.
 			ogImage:
 				!labelGated && post.cover ? imageUrl(actor.did, post.cover, 'full', 'jpeg') : undefined,
-			external: { document: body.document, incomplete: body.incomplete }
+			external: { document: body.document, incomplete: body.incomplete, lead: body.lead }
 		};
 	} else {
 		const article = parseArticle(actor.did, params.rkey, record);
 		if (!article) error(404, 'Not found');
+		const images = article.images.map((image) => image.ref.$link);
 		// Kept per version of the post and of the app; while developing it is rendered every
 		// time, so that changes show.
-		const { content, code, math } = await renderArticle(
-			article.text,
-			!dev && indexed?.cid ? `${version}/${uri}@${indexed.cid}` : undefined
-		);
+		const [{ content, code, math }, sizes] = await Promise.all([
+			renderArticle(
+				article.text,
+				!dev && indexed?.cid ? `${version}/${uri}@${indexed.cid}` : undefined
+			),
+			measure([article.cover, ...images])
+		]);
 		page = {
 			article: articleSummary(article),
 			// A description the author wrote, not the opening of the text repeated.
@@ -108,7 +128,8 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 			math,
 			embedData: await loadLinkEmbedData(content, linkEmbeds, { fetch }),
 			// Only images the record holds are loaded from the author's account.
-			images: article.images.map((image) => image.ref.$link),
+			images,
+			sizes,
 			// The handle, as in the address being shared; the card is the same under either.
 			ogImage: labelGated
 				? undefined

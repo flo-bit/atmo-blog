@@ -17,6 +17,7 @@
 	import StandardBody from '#lib/components/StandardBody.svelte';
 	import { evaluateModeration } from '#lib/moderation.js';
 	import { hostOf, imageUrl, profilePath } from '#lib/site.js';
+	import { COVER_SIZES, blobImage, firstImage } from '#lib/sized.js';
 	import { announce, canComment, comment, composer, share } from '#lib/ui.svelte.js';
 
 	let { data } = $props();
@@ -27,7 +28,18 @@
 	let external = $derived(data.external);
 	let site = $derived(external && article.url ? hostOf(article.url) : '');
 	let author = $derived(profile.displayName || profile.handle);
-	let cover = $derived(article.cover ? imageUrl(profile.did, article.cover) : undefined);
+	// The cover is what is seen first: it loads first.
+	let cover = $derived(
+		article.cover
+			? blobImage(profile.did, article.cover, data.sizes[article.cover], {
+					sizes: COVER_SIZES,
+					loading: 'eager',
+					fetchpriority: 'high'
+				})
+			: undefined
+	);
+	// Without one, the text's first image does, when it comes before much else.
+	let lead = $derived(cover ? undefined : firstImage(data.content));
 	let moderation = $derived(
 		evaluateModeration(data.recordLabels, publication.labels, profile.labels)
 	);
@@ -49,7 +61,13 @@
 
 	const imageSrc = (url: string) => {
 		const cid = imageCid(url);
-		return cid && data.images.includes(cid) ? imageUrl(profile.did, cid) : undefined;
+		if (!cid || !data.images.includes(cid)) return undefined;
+		return blobImage(
+			profile.did,
+			cid,
+			data.sizes[cid],
+			url === lead ? { loading: 'eager', fetchpriority: 'high' } : {}
+		);
 	};
 
 	async function remove() {
@@ -165,6 +183,8 @@
 				<StandardBody
 					document={external.document}
 					baseUrl={article.url}
+					sizes={data.sizes}
+					lead={cover ? undefined : external.lead}
 					math={data.math}
 					code={data.code}
 				/>

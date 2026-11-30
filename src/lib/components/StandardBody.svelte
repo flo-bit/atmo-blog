@@ -7,6 +7,13 @@
 	import type { StandardSiteDocument } from '@standard-reader/renderer-core';
 	import type { Snippet } from 'svelte';
 	import { resolveExternalHref } from '../inline.js';
+	import {
+		COLUMN_SIZES,
+		HALF_COLUMN_SIZES,
+		externalImage,
+		imageKey,
+		type Dimensions
+	} from '../sized.js';
 
 	// The text of a post made elsewhere (Leaflet, pckt, Offprint, …), in this site's article
 	// typography. Blocks that only work on the post's own site are left out: the page says so.
@@ -14,7 +21,9 @@
 		document,
 		baseUrl,
 		math = {},
-		code: highlighted = {}
+		code: highlighted = {},
+		sizes: known = {},
+		lead
 	}: {
 		document: StandardSiteDocument;
 		/** Original URL of the external post, for resolving relative links inside it. */
@@ -23,13 +32,23 @@
 		math?: Record<string, string>;
 		/** Code blocks as highlight.js markup, by `articleCodeKey`; inserted as is. */
 		code?: Record<string, string>;
+		/** The size of its images, by `imageKey`. */
+		sizes?: Record<string, Dimensions>;
+		/** The address of an image that is among the first things seen: it loads first. */
+		lead?: string;
 	} = $props();
+
+	const sized = (src: string, layout: string) =>
+		externalImage(src, known[imageKey(src)], {
+			sizes: layout,
+			...(src === lead ? { loading: 'eager' as const, fetchpriority: 'high' as const } : {})
+		});
 
 	type Shared = NonNullable<SvelteComponents['shared']>;
 	type Leaflet = NonNullable<SvelteComponents['leaflet']>;
 	/** What the renderer hands the snippet for a block or mark. */
 	type Of<T> = NonNullable<T> extends Snippet<[infer P]> ? P : never;
-	type Image = { src: string; alt: string; aspectRatio?: number };
+	type Image = { src: string; alt: string };
 
 	const line =
 		'border-base-300 dark:border-[color-mix(in_srgb,var(--base-800)_80%,var(--base-950))]';
@@ -41,16 +60,24 @@
 	const tableClass = `[&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:text-left [&_:is(td,th)]:border [&_:is(td,th)]:px-3 [&_:is(td,th)]:py-1.5 [&_:is(td,th)]:align-top [&_th]:font-semibold [&_:is(td,th)]:border-base-300 dark:[&_:is(td,th)]:border-base-800`;
 </script>
 
-{#snippet picture(image: Image, className: string)}
-	{@const src = safeHttpUrl(image.src)}
-	{#if src}
+<!-- With its size, so that its space is kept while it loads; loaded when it comes close. -->
+{#snippet picture(image: Image, className: string, layout = COLUMN_SIZES)}
+	{@const source = safeHttpUrl(image.src) ? sized(image.src, layout) : undefined}
+	{#if source}
 		<img
-			{src}
+			src={source.src}
+			srcset={source.srcset}
+			sizes={source.srcset ? source.sizes : undefined}
+			width={source.width}
+			height={source.height}
 			alt={image.alt}
-			loading="lazy"
+			loading={source.loading ?? (source.fetchpriority === 'high' ? undefined : 'lazy')}
+			fetchpriority={source.fetchpriority}
 			decoding="async"
 			referrerpolicy="no-referrer"
-			style:aspect-ratio={image.aspectRatio}
+			style:--atmo-image-ratio={source.width && source.height
+				? source.width / source.height
+				: undefined}
 			class={className}
 		/>
 	{/if}
@@ -135,12 +162,9 @@
 	/>
 {/snippet}
 
-{#snippet image({ src, alt, aspectRatio, caption: text }: Of<Shared['image']>)}
+{#snippet image({ src, alt, caption: text }: Of<Shared['image']>)}
 	<figure>
-		{@render picture(
-			{ src, alt, aspectRatio },
-			'mx-auto h-auto max-h-[90dvh] max-w-full rounded-md'
-		)}
+		{@render picture({ src, alt }, 'mx-auto h-auto max-w-full rounded-md')}
 		{#if text}<figcaption class={captionClass}>{text}</figcaption>{/if}
 	</figure>
 {/snippet}
@@ -149,7 +173,11 @@
 	<figure>
 		<div class="grid gap-2 {list.length > 1 ? 'grid-cols-2' : ''}">
 			{#each list as item, index (index)}
-				{@render picture({ src: item.src, alt: item.alt }, 'size-full rounded-md object-cover')}
+				{@render picture(
+					{ src: item.src, alt: item.alt },
+					'size-full rounded-md object-cover',
+					list.length > 1 ? HALF_COLUMN_SIZES : COLUMN_SIZES
+				)}
 			{/each}
 		</div>
 		{#if text}<figcaption class={captionClass}>{text}</figcaption>{/if}
@@ -163,7 +191,8 @@
 				<div>
 					{@render picture(
 						{ src: item.src, alt: item.alt || labels?.[index] || '' },
-						'w-full rounded-md'
+						'h-auto w-full rounded-md',
+						HALF_COLUMN_SIZES
 					)}
 					{#if labels?.[index]}<p class={captionClass}>{labels[index]}</p>{/if}
 				</div>

@@ -55,3 +55,62 @@ describe('posts made elsewhere', () => {
 		expect(externalBody({ content: { $type: 'com.example.unknown' } }, did)).toBeNull();
 	});
 });
+
+describe('images of posts made elsewhere', () => {
+	const blob = (link: string) => ({
+		$type: 'blob',
+		ref: { $link: link },
+		mimeType: 'image/png',
+		size: 1
+	});
+	const a = 'bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy';
+	const b = 'bafkreibmowpffr6mk4p5r7nsnalpafawjig4aqe3wmhqiiyvthub3whruq';
+	const c = 'bafkreiefnl6obbto2bm3ucu3tujf77bs6yej43p5756qgawaeismht7l4i';
+
+	it('keeps the size the record gives, and lists uploaded images without one', () => {
+		const body = externalBody(
+			leaflet(
+				block('image', { image: blob(a), aspectRatio: { width: 1600, height: 900 }, alt: '' }),
+				block('image', { image: blob(b), alt: '' }),
+				// Proportions only: kept for its space, and measured for its pixels.
+				block('image', { image: blob(c), aspectRatio: { width: 4, height: 3 }, alt: '' }),
+				text
+			),
+			did
+		);
+		expect(body?.sizes).toEqual({
+			[a]: { width: 1600, height: 900 },
+			[c]: { width: 1000, height: 750 }
+		});
+		expect(body?.unsized).toEqual([b, c]);
+		expect(body?.lead).toContain(a);
+	});
+
+	it('takes pckt’s natural size, and sizes for images on other sites', () => {
+		const pckt = (attrs: Record<string, unknown>) => ({ $type: 'blog.pckt.block.image', attrs });
+		const body = externalBody(
+			{
+				content: {
+					$type: 'blog.pckt.content',
+					items: [
+						{ $type: 'blog.pckt.block.text', plaintext: 'Hello' },
+						{ $type: 'blog.pckt.block.text', plaintext: 'Again' },
+						{ $type: 'blog.pckt.block.text', plaintext: 'And again' },
+						pckt({ src: `blob:${a}`, blob: blob(a), naturalWidth: 800, naturalHeight: 600 }),
+						pckt({ src: 'https://example.com/a.jpg', aspectRatio: { width: 4, height: 3 } }),
+						pckt({ src: 'https://example.com/b.jpg' })
+					]
+				}
+			},
+			did
+		);
+		expect(body?.sizes).toEqual({
+			[a]: { width: 800, height: 600 },
+			'https://example.com/a.jpg': { width: 1000, height: 750 }
+		});
+		// An image on another site is not measured here.
+		expect(body?.unsized).toEqual([]);
+		// Not among the first blocks: nothing loads ahead.
+		expect(body?.lead).toBeUndefined();
+	});
+});

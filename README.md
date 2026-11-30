@@ -181,7 +181,8 @@ When a post is shown here:
 - Raw HTML, polls, sign-up forms, embedded posts and publications, galleries and other parts
   that only work on the post's own site are left out, and the page says that parts are missing.
   Embedded pages, websites and Bluesky posts become link embeds or links; nothing is framed.
-- Images come from Bluesky's CDN by `(did, cid)`.
+- Uploaded images come from Bluesky's CDN by `(did, cid)`, resized and as WebP. Images on other
+  sites load from there, not through this one. See [Images](#images).
 - Recommend, Share and comments work as for posts written here.
 
 `/settings` shows the author's choice only to accounts that have a publication made elsewhere.
@@ -201,6 +202,25 @@ Code blocks that name a language are highlighted on the server with highlight.js
 languages) when a post is shown, and formulas are rendered there with KaTeX, so reading a post
 loads no highlighting or math code; only article pages carry KaTeX's stylesheet, and its fonts
 load when a formula uses them. The editor shows code and TeX as their source.
+
+## Images
+
+Images in posts, here or from elsewhere, and covers load from Bluesky's image CDN
+(`cdn.bsky.app`) as WebP: the 1000px version (`feed_thumbnail`), and the original
+(`feed_fullsize`) for sharp screens when it is at most 2000px wide (`src/lib/sized.ts`). Each
+carries its width and height, so its space is kept while it loads. The cover, or else a first
+image near the top, loads first with `fetchpriority="high"`; the rest load lazily.
+
+Sizes come from the record where it has them (Leaflet's and Offprint's `aspectRatio`, pckt's
+`naturalWidth`/`naturalHeight`). Uploaded images without one, which includes every image of a
+post written here, are measured on the server: the first bytes of up to 24 images are read
+from the CDN in parallel, for at most 1.5 s, and kept in the edge cache per version of the post
+(`src/lib/server/measure.ts`). Images on other sites without a size in the record get none and
+can still shift the page as they load; they are not fetched or proxied by this site.
+
+Until `@atmo-dev/kit` releases `SizedImage` (branch `atmo-blog-image-sizing`), a pnpm patch
+(`patches/@atmo-dev__kit@0.22.0.patch`, from that branch's build) adds it to 0.22.0. Remove the
+patch when upgrading Kit.
 
 ## Permissions
 

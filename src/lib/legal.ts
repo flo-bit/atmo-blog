@@ -127,7 +127,7 @@ export const legalDocuments: Record<'terms' | 'privacy' | 'imprint', LegalDocume
 				title: 'Hosting and external services',
 				paragraphs: [
 					'Cloudflare hosts the app, its index database, session storage, and cached preview images. Delivering and securing the service can involve processing request metadata such as IP addresses.',
-					'Uploaded images load through Bluesky’s public image CDN (cdn.bsky.app), and profile information and post comments load from Bluesky’s public API. Account suggestions as you type a handle come from typeahead.cove.town. Embedded external links (such as YouTube videos, GIFs, or Atmosphere events) connect to their respective providers, which may receive your IP address.'
+					'Uploaded images, including those in posts made elsewhere, load through Bluesky’s public image CDN (cdn.bsky.app); our server also reads their size from it. Images that a post made elsewhere links from another website load from that website. Profile information and post comments load from Bluesky’s public API. Account suggestions as you type a handle come from typeahead.cove.town. Embedded external links (such as YouTube videos, GIFs, or Atmosphere events) connect to their respective providers, which may receive your IP address.'
 				]
 			},
 			{

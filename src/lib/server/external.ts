@@ -9,6 +9,7 @@ import {
 	type StandardSiteDocument
 } from '@standard-reader/renderer-core';
 import { articleCodeKey } from '@atmo-dev/kit/articles-data';
+import { dimensions, imageKey, intrinsic, type Dimensions } from '../sized.js';
 import { highlightMarkup } from './highlight.js';
 import { texMarkup } from './math.js';
 
@@ -57,7 +58,16 @@ export type ExternalBody = {
 	math: Record<string, string>;
 	/** Code blocks as highlight.js markup, by `articleCodeKey`. */
 	code: Record<string, string>;
+	/** The size of each image the record gives one for, by `imageKey`. */
+	sizes: Record<string, Dimensions>;
+	/** Uploaded images (CIDs) without a size in pixels, in the order they are shown. */
+	unsized: string[];
+	/** The first image, when it is among the first few blocks: it is seen first. */
+	lead?: string;
 };
+
+type ImageLike = { src: string; source?: { aspectRatio?: unknown } };
+const BLOB_IMAGE = /^https:\/\/cdn\.bsky\.app\//;
 
 /** The text of a post made elsewhere, when there is anything of it to show here. */
 export function externalBody(
@@ -83,12 +93,28 @@ export function externalBody(
 	let missing = 0;
 	const math: Record<string, string> = {};
 	const code: Record<string, string> = {};
+	const sizes: Record<string, Dimensions> = {};
+	const unsized: string[] = [];
+	const image = ({ src, source }: ImageLike) => {
+		const key = imageKey(src);
+		if (Object.hasOwn(sizes, key)) return;
+		// The record's own numbers: the renderer's `aspectRatio` falls back to 16:9 when it has none.
+		const size = intrinsic(dimensions(source?.aspectRatio));
+		if (size) sizes[key] = size;
+		// Uploaded images are measured when the record gives no size, or only proportions.
+		const real = size && size.width === dimensions(source?.aspectRatio)?.width;
+		if (!real && BLOB_IMAGE.test(src) && key !== src && !unsized.includes(key)) unsized.push(key);
+	};
 	const walk = (nodes: BlockNode[], depth: number) => {
 		if (depth > 40) return;
 		for (const node of nodes) {
 			if (ELSEWHERE_ONLY.has(node.type)) missing++;
 			else if (node.type !== 'leaflet.pageEmbed') shown++;
-			if (node.type === 'code' && node.language && Object.keys(code).length < 200) {
+			if (node.type === 'image') image(node);
+			else if (node.type === 'imageGrid' || node.type === 'imageCarousel')
+				node.images.forEach(image);
+			else if (node.type === 'imageDiff') [node.before, node.after].forEach(image);
+			else if (node.type === 'code' && node.language && Object.keys(code).length < 200) {
 				const markup = highlightMarkup(node.code, node.language);
 				if (markup) code[articleCodeKey(node.code, node.language)] = markup;
 			} else if (
@@ -104,5 +130,15 @@ export function externalBody(
 		}
 	};
 	walk(tree.children, 0);
-	return shown ? { document, incomplete: missing > 0, math, code } : null;
+	let lead: string | undefined;
+	for (const node of tree.children.slice(0, 3)) {
+		lead =
+			node.type === 'image'
+				? node.src
+				: node.type === 'imageGrid' || node.type === 'imageCarousel'
+					? node.images[0]?.src
+					: undefined;
+		if (lead) break;
+	}
+	return shown ? { document, incomplete: missing > 0, math, code, sizes, unsized, lead } : null;
 }
