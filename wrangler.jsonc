@@ -22,16 +22,13 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "atmo-blog-index",
-			"database_id": "00de57b0-2938-44e3-8066-1de5dc30228e"
+			"database_name": "atmo-blog-index-2",
+			"database_id": "416f47a1-6b35-4fe3-809c-da76cf10e33a"
 		}
 	],
 	// Link preview cards. See src/lib/server/og/README.md before changing the limits.
 	"vars": {
 		"ORIGIN": "https://atmo.blog",
-		// This database was not backfilled: it holds what was published since it was created.
-		// Remove once it is replaced by a backfilled one.
-		"INDEX_FROM_LIVE": "true",
 		"OG_DAILY_GENERATION_LIMIT": "500",
 		"OG_DAILY_NEW_POST_RESERVE": "100",
 		"OG_CYCLE_GENERATION_LIMIT": "6000",

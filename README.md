@@ -62,7 +62,7 @@ Link preview cards need two tables in the local database, once (see
 [`src/lib/server/og/README.md`](src/lib/server/og/README.md)):
 
 ```sh
-pnpm exec wrangler d1 execute atmo-blog-index --local --file scripts/og-cache-schema.sql
+pnpm exec wrangler d1 execute atmo-blog-index-2 --local --file scripts/og-cache-schema.sql
 ```
 
 To run the built Worker, with the same local index and the cron handler:
@@ -273,9 +273,9 @@ deploys it (Cloudflare Workers Builds: `pnpm run build`, then `npx wrangler depl
 
 `wrangler.jsonc` names the resources:
 
-- D1 `atmo-blog-index` (`DB`): the index, plus the link preview tables from
+- D1 `atmo-blog-index-2` (`DB`): the index, plus the link preview tables from
   `scripts/og-cache-schema.sql`, applied once with
-  `wrangler d1 execute atmo-blog-index --remote --file scripts/og-cache-schema.sql`.
+  `wrangler d1 execute atmo-blog-index-2 --remote --file scripts/og-cache-schema.sql`.
 - KV `atmo-blog-oauth-sessions` and `atmo-blog-oauth-states`. KV is eventually consistent and
   the request lock is per isolate; read the OAuth package's notes on multiple workers.
 - R2 `atmo-blog-og-images` (`OG_IMAGES`), with the lifecycle rules in
@@ -291,10 +291,10 @@ pnpm -s atproto:keygen | wrangler secret put CLIENT_ASSERTION_KEY
 pnpm exec wrangler secret put CRON_SECRET
 ```
 
-**The index was not backfilled.** `INDEX_FROM_LIVE` lets ingestion start on an empty database,
-so it holds only what was published since 24 November 2026. For the full history, backfill a
-second database (`pnpm backfill --remote`, once explicitly authorized), put its id in
-`wrangler.jsonc` and remove `INDEX_FROM_LIVE`. Don't point development at the remote binding.
+**The index was backfilled** from an Alluvium export on 30 November 2026; the cron continues
+from the bootstrap's cursor. A new database must be backfilled the same way before the cron
+ingests into it (`pnpm backfill --remote`, once explicitly authorized). Don't point development
+at the remote binding.
 
 ## Limits
 

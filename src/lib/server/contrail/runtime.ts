@@ -44,9 +44,8 @@ export async function notify(uris: string | string[]) {
 export async function ingest(db: D1Database) {
 	const index = await initIndex(db);
 	// An empty database must get its starting position from an Alluvium bootstrap: starting at
-	// the live head silently skips historical records. INDEX_FROM_LIVE accepts that.
-	if (env.INDEX_FROM_LIVE !== 'true' && !(await getServingSourcePosition(db)))
-		throw new Error('Backfill the blog index first');
+	// the live head silently skips historical records.
+	if (!(await getServingSourcePosition(db))) throw new Error('Backfill the blog index first');
 	await index.ingest({ maxDrainMs: 20_000, maxCandidates: 250 }, db);
 	// Keeps Discover's ranking fresh here, so that readers rarely wait for it.
 	await hotRanking(db, index.config).catch((cause) =>
