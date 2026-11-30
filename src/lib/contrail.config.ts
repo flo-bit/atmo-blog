@@ -23,6 +23,16 @@ const inPublication = (record: Record<string, unknown>) =>
 	typeof record.site === 'string' &&
 	/^at:\/\/did:[a-z]+:[^/]+\/site\.standard\.publication\/[^/]+$/.test(record.site);
 
+/**
+ * Leaves out records of bridged accounts the index knows the identity of. Unknown accounts
+ * pass: pages resolve the account themselves (`loadActor`) and refuse bridged ones.
+ */
+export const notBridged = {
+	condition: `NOT EXISTS (SELECT 1 FROM identities i
+				WHERE i.did = r.did AND (i.pds = ? OR LOWER(i.handle) LIKE ?))`,
+	params: [BRIDGY_PDS, BRIDGY_HANDLE]
+} as const;
+
 export const discoverSource: PipelineQueryHandler = async (db) => {
 	const dialect = getDialect(db);
 	const site = dialect.jsonExtract('r.record', 'site');
@@ -33,10 +43,9 @@ export const discoverSource: PipelineQueryHandler = async (db) => {
 				WHERE p.uri = ${site} AND p.did = r.did AND p.rkey NOT LIKE 'blento.%'
 				AND COALESCE(CAST(${discover} AS TEXT), '') NOT IN ('0', 'false')
 				AND ${visibleRecordSql('p')})`,
-			`NOT EXISTS (SELECT 1 FROM identities i
-				WHERE i.did = r.did AND (i.pds = ? OR LOWER(i.handle) LIKE ?))`
+			notBridged.condition
 		],
-		params: [BRIDGY_PDS, BRIDGY_HANDLE]
+		params: [...notBridged.params]
 	};
 };
 
