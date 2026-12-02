@@ -1,17 +1,20 @@
 <script lang="ts">
 	import { Button, NestedComments } from '@atmo-dev/kit';
 	import { socialClientInfo, socialPostUrl, type PostData } from '@atmo-dev/kit/social';
-	import { DEPTH, RETRY_MS, threadToComments, withPending } from '../comments.js';
+	import { DEPTH, RETRY_MS, threadGone, threadToComments, withPending } from '../comments.js';
 
 	// Kit's `PostComments`, plus the viewer's new comments shown at once: the public AppView takes
 	// a moment to index a reply, and caches threads for half a minute.
 	let {
 		postUri,
 		oncomment,
+		ongone,
 		pending = []
 	}: {
 		postUri: string;
 		oncomment?: () => void;
+		/** The post was deleted: there is no thread to comment on. */
+		ongone?: (uri: string) => void;
 		/** The viewer's new comments on this post, newest first. */
 		pending?: PostData[];
 	} = $props();
@@ -28,6 +31,13 @@
 				`https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri=${encodeURIComponent(uri)}&depth=${DEPTH}${fresh ? `&_=${Date.now()}` : ''}`,
 				{ signal }
 			);
+			if (await threadGone(res)) {
+				if (!signal.aborted) {
+					loaded = [];
+					ongone?.(uri);
+				}
+				return;
+			}
 			if (!res.ok) throw new Error(`Failed to load comments (${res.status})`);
 			const data = (await res.json()) as { thread?: { replies?: unknown[] } };
 			if (!signal.aborted) loaded = threadToComments(data.thread?.replies ?? []);

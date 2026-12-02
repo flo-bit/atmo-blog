@@ -22,6 +22,7 @@ import { cachedImageSizes } from '#lib/server/measure.js';
 import type { Dimensions } from '#lib/sized.js';
 import { inlineFor } from '#lib/server/publication.js';
 import { getIndexed } from '#lib/server/contrail/records.js';
+import { ownCopy } from '#lib/server/own.js';
 import { getAnyPublication, listLinks, loadActor } from '#lib/server/repo.js';
 import { RECOMMEND, imageUrl } from '#lib/site.js';
 import type { PageServerLoad } from './$types';
@@ -30,7 +31,12 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 	const actor = await loadActor(params.actor);
 	const uri = documentUri(actor.did, params.rkey);
 	const author = `at://${actor.did}`;
-	const indexed = await getIndexed(actor.did, DOCUMENT, params.rkey);
+	const indexed = await ownCopy(
+		actor,
+		params.rkey,
+		await getIndexed(actor.did, DOCUMENT, params.rkey),
+		locals.did === actor.did
+	);
 	const record = indexed?.value;
 	const key = documentPublication(actor.did, record);
 	const publication = key ? await getAnyPublication(actor, key) : null;

@@ -51,10 +51,15 @@
 	let reporting = $derived.by(() => (void article.rkey, false));
 	let hasMath = $derived(Object.keys(data.math).length > 0);
 
+	// The Bluesky post was deleted: no comments, and its author may post again.
+	let goneUri = $state('');
+	let gone = $derived(!!article.bskyPost && goneUri === article.bskyPost);
+
 	// Offered once right after publishing, and when coming back from allowing it.
 	let offered = '';
 	$effect(() => {
-		if (!data.owner || external || article.bskyPost || !page.url.searchParams.has('share')) return;
+		if (!data.owner || external || (article.bskyPost && !gone)) return;
+		if (!page.url.searchParams.has('share')) return;
 		if (offered === article.rkey) return;
 		offered = article.rkey;
 		announce(profile.did, article);
@@ -204,7 +209,7 @@
 			<Button variant="secondary" onclick={() => share(profile.did, article)}>
 				<Icon img={Share} size={18} />Share
 			</Button>
-			{#if data.owner && !external && !article.bskyPost}
+			{#if data.owner && !external && (!article.bskyPost || gone)}
 				<Button variant="ghost" onclick={() => announce(profile.did, article)}>
 					Post on Bluesky to enable comments
 				</Button>
@@ -219,13 +224,14 @@
 			{/if}
 		</div>
 
-		{#if article.bskyPost}
+		{#if article.bskyPost && !gone}
 			<section aria-labelledby="comments-heading" class="mt-14">
 				<h2 id="comments-heading" class="mb-4 text-xl font-semibold tracking-tight">Comments</h2>
 				<Comments
 					postUri={article.bskyPost}
 					oncomment={canComment(article) ? () => comment(article, author) : undefined}
 					pending={composer.comments[article.bskyPost]}
+					ongone={(uri) => (goneUri = uri)}
 				/>
 			</section>
 		{/if}

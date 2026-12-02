@@ -30,6 +30,7 @@ import { getAuth } from './atproto/index.js';
 import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
 import { chooseThumb, thumbSources } from './server/thumb.js';
+import { postGone } from './server/own.js';
 import { tileCard } from './server/tiles.js';
 import { inlineFor, listed } from './server/publication.js';
 import {
@@ -460,7 +461,9 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 	if (!found || !(await sourcePublication(actor, found.article.publication)))
 		error(404, 'Post not found');
 	// One announcement, one thread of comments: a second click or an old tab makes no other.
-	if (found.article.bskyPost) error(409, 'This post is already on Bluesky.');
+	// Only once that Bluesky post was deleted is it replaced.
+	if (found.article.bskyPost && !(await postGone(found.article.bskyPost)))
+		error(409, 'This post is already on Bluesky.');
 	const { article, value: existing } = found;
 	const { fetch, locals } = getRequestEvent();
 	const thumb = await chooseThumb(

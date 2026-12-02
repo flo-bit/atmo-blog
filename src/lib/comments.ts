@@ -60,3 +60,14 @@ export function pendingComment(
 		replies: []
 	};
 }
+
+/** Whether the AppView answered that the thread's post does not exist (deleted). */
+export async function threadGone(response: Response): Promise<boolean> {
+	if (response.status !== 400 && response.status !== 404) return false;
+	try {
+		const body = (await response.clone().json()) as { error?: unknown };
+		return body.error === 'NotFound';
+	} catch {
+		return false;
+	}
+}

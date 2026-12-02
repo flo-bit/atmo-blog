@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contains, pendingComment, threadToComments, withPending } from './comments.js';
+import { contains, pendingComment, threadGone, threadToComments, withPending } from './comments.js';
 
 const viewer = { did: 'did:plc:viewer', handle: 'viewer.test', displayName: 'Viewer' };
 const uri = 'at://did:plc:viewer/app.bsky.feed.post/3new';
@@ -59,5 +59,20 @@ describe('threadToComments', () => {
 		]);
 		expect(thread.map((c) => c.uri)).toEqual(['at://a/app.bsky.feed.post/2']);
 		expect(thread[0].replies?.map((c) => c.uri)).toEqual(['at://a/app.bsky.feed.post/3']);
+	});
+});
+
+describe('threadGone', () => {
+	const json = (status: number, body: unknown) =>
+		new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+	it('tells a deleted post from other failures', async () => {
+		expect(await threadGone(json(400, { error: 'NotFound', message: 'Post not found' }))).toBe(
+			true
+		);
+		expect(await threadGone(json(400, { error: 'InvalidRequest' }))).toBe(false);
+		expect(await threadGone(json(502, { error: 'NotFound' }))).toBe(false);
+		expect(await threadGone(new Response('nope', { status: 400 }))).toBe(false);
+		expect(await threadGone(json(200, { thread: {} }))).toBe(false);
 	});
 });
