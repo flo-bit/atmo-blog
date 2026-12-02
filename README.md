@@ -243,10 +243,6 @@ from the CDN in parallel, for at most 1.5 s, and kept in the edge cache per vers
 (`src/lib/server/measure.ts`). Images on other sites without a size in the record get none and
 can still shift the page as they load; they are not fetched or proxied by this site.
 
-Until `@atmo-dev/kit` releases `SizedImage` (branch `atmo-blog-image-sizing`), a pnpm patch
-(`patches/@atmo-dev__kit@0.22.0.patch`, from that branch's build) adds it to 0.22.0. Remove the
-patch when upgrading Kit.
-
 ## Permissions
 
 Sign-in asks for `include:site.standard.authFull`, standard.site's published permission set

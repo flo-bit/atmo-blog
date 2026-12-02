@@ -21,19 +21,6 @@ export function tileVerdict(profile: Pick<Profile, 'labels'> | undefined): TileV
 	return {};
 }
 
-/**
- * `fetch` without following redirects. Workers refuse `redirect: 'error'` (a TypeError), which
- * Kit's `loadTileCard` asks for; here a redirect is a failure all the same.
- */
-export const noRedirectFetch =
-	(base: typeof fetch = fetch): typeof fetch =>
-	async (input, init) => {
-		const response = await base(input, { ...init, redirect: 'manual' });
-		if (response.status >= 300 && response.status < 400)
-			throw new Error('Redirects are not followed.');
-		return response;
-	};
-
 type Deps = {
 	fetch?: typeof fetch;
 	actor?: (did: string) => Promise<Actor>;
@@ -61,7 +48,7 @@ export async function tileCard(uri: string, deps: Deps = {}): Promise<TileCard |
 	const [cached, profile] = await Promise.all([
 		cachedRead(`tile/${pointer.uri}`, HOUR, async () => ({
 			card: await (deps.card ?? loadTileCard)(pointer, {
-				fetch: noRedirectFetch(deps.fetch),
+				fetch: deps.fetch,
 				signal: AbortSignal.timeout(5_000),
 				// The handle is the one the account's own records name, below.
 				handle: false,

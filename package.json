@@ -62,7 +62,7 @@
 		"@atcute/client": "^5.1.2",
 		"@atcute/lexicons": "^2.1.1",
 		"@atmo-dev/contrail": "0.37.0",
-		"@atmo-dev/kit": "0.22.0",
+		"@atmo-dev/kit": "0.25.0",
 		"@sketchyicons/svelte": "^0.5.0",
 		"@standard-reader/renderer-core": "0.4.0",
 		"@standard-reader/renderer-svelte": "0.4.0",

@@ -4,7 +4,7 @@ import { linkEmbedUrls, loadLinkEmbedData, resolveLinkEmbed } from '@atmo-dev/ki
 import { parseArticleText } from '@atmo-dev/kit/articles-data';
 import { tileLinkEmbed } from '@atmo-dev/kit/tiles';
 import type { TileCard } from '@atmo-dev/kit/tiles-data';
-import { noRedirectFetch, tileCard, tileVerdict } from './tiles.js';
+import { tileCard, tileVerdict } from './tiles.js';
 import type { Actor, Profile } from './repo.js';
 
 const did = 'did:plc:izttpdp3l6vss5crelt5kcux' as const;
@@ -149,23 +149,5 @@ describe('tile verdicts', () => {
 			reason: 'Hidden by moderation.'
 		});
 		expect(tileVerdict({ labels: ['graphic-media'] })).toEqual({ warning: 'Graphic media' });
-	});
-});
-
-describe('fetching for tile cards', () => {
-	it('never asks for `redirect: error`, which Workers refuse, and fails on a redirect', async () => {
-		const base = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
-			init?.redirect === 'manual'
-				? new Response(null, { status: 302, headers: { location: 'https://elsewhere.example' } })
-				: new Response('{}')
-		);
-		const guarded = noRedirectFetch(base as typeof fetch);
-		await expect(guarded('https://pds.example', { redirect: 'error' })).rejects.toThrow();
-		expect(base.mock.calls[0][1]?.redirect).toBe('manual');
-	});
-
-	it('passes other answers on', async () => {
-		const guarded = noRedirectFetch((async () => new Response('{}', { status: 404 })) as never);
-		expect((await guarded('https://pds.example')).status).toBe(404);
 	});
 });
