@@ -47,9 +47,9 @@ Discover also honors `preferences.showInDiscover: false`; that flag does not cha
 Vite dev doesn't run scheduled ingestion. To catch up locally, set a private `CRON_SECRET` in
 `.env`, restart, then send `POST /api/cron` with that value in `X-Cron-Secret` and
 `Content-Type: application/json`. Changes go into the same local index. The bootstrap's
-checkpoint must still be in Jetstream's retention window. Each request reads at most 250 records
-or 20 seconds of the stream, so repeat it until one runs the full 20 seconds; after a fresh
-backfill that is a few hundred requests. To reseed, preserve OAuth KV and back
+checkpoint must still be in Jetstream's retention window. Each request reads at most 3,000 records,
+4 MB of them, or 20 seconds of the stream, so repeat it until one runs the full 20 seconds; after a
+fresh backfill that is a few dozen requests. To reseed, preserve OAuth KV and back
 up or move only the local D1 state before starting a fresh index.
 
 After changing `src/lib/contrail.config.ts` or a Lexicon, run `pnpm contrail:generate` and commit

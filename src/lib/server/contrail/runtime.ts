@@ -41,12 +41,21 @@ export async function notify(uris: string | string[]) {
 	}
 }
 
+/**
+ * One scheduled cycle. The wanted collections carry about 200 commits a minute, nearly all of
+ * them documents of web pages from bridges, which are rejected without a row written. Bridges
+ * also publish in bursts (11,000 documents in one minute on 2 December 2026); at 250 a cycle
+ * that left the index hours behind. 3,000 drains such a burst in a few minutes. Serialized
+ * candidates stay under Contrail's 4 MB default, which ends a cycle first for large records.
+ */
+export const INGEST_BUDGET = { maxDrainMs: 20_000, maxCandidates: 3_000 } as const;
+
 export async function ingest(db: D1Database) {
 	const index = await initIndex(db);
 	// An empty database must get its starting position from an Alluvium bootstrap: starting at
 	// the live head silently skips historical records.
 	if (!(await getServingSourcePosition(db))) throw new Error('Backfill the blog index first');
-	await index.ingest({ maxDrainMs: 20_000, maxCandidates: 250 }, db);
+	await index.ingest(INGEST_BUDGET, db);
 	// Keeps Discover's ranking fresh here, so that readers rarely wait for it.
 	await hotRanking(db, index.config).catch((cause) =>
 		console.error('[blog index] Ranking failed', cause)
