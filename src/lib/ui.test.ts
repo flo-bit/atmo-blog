@@ -23,7 +23,8 @@ const card = {
 	title: post.title,
 	description: 'About it',
 	url: `https://atmo.blog/profile/${did}/article/${post.rkey}`,
-	image: `https://cdn.bsky.app/img/feed_thumbnail/plain/${did}/${cover}@webp`
+	// The post's link preview, which is what the posted card gets.
+	image: `/profile/${did}/article/${post.rkey}/og.png`
 };
 
 beforeEach(() => {
@@ -77,6 +78,11 @@ describe('sharing', () => {
 		share(did, external);
 		expect(composer.article).toMatchObject({ url: external.url, description: '' });
 		expect(composer.article).not.toHaveProperty('image');
+		// Made elsewhere it has no preview here; its cover is the card's image.
+		share(did, { ...external, cover });
+		expect(composer.article?.image).toBe(
+			`https://cdn.bsky.app/img/feed_thumbnail/plain/${did}/${cover}@webp`
+		);
 	});
 });
 

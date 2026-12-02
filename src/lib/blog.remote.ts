@@ -29,7 +29,7 @@ import { needsPermissions } from '@svelte-atproto/oauth/permissions';
 import { getAuth } from './atproto/index.js';
 import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
-import { loadThumbnail } from './server/og/thumbnail.js';
+import { chooseThumb, thumbSources } from './server/thumb.js';
 import { tileCard } from './server/tiles.js';
 import { inlineFor, listed } from './server/publication.js';
 import {
@@ -53,8 +53,7 @@ import {
 	SETTINGS,
 	SETTINGS_WRITE,
 	SITE_URL,
-	SUBSCRIPTION,
-	imageUrl
+	SUBSCRIPTION
 } from './site.js';
 
 const rkey = v.pipe(v.string(), v.regex(RKEY));
@@ -425,6 +424,7 @@ async function createPost(
 	if ([...new Intl.Segmenter().segment(input.text)].length > 300)
 		error(400, 'Posts must be 300 characters or fewer');
 	if (!(await getAuth().api.can(BLUESKY_POST))) error(403, 'Allow posting to Bluesky first');
+	const createdAt = new Date().toISOString();
 	const created = await client.post('com.atproto.repo.createRecord', {
 		input: {
 			repo: did,
@@ -434,13 +434,13 @@ async function createPost(
 				text: input.text,
 				...(input.facets.length ? { facets: input.facets } : {}),
 				...(input.languages?.length ? { langs: input.languages } : {}),
-				createdAt: new Date().toISOString(),
+				createdAt,
 				...extra
 			}
 		}
 	});
 	if (!created.ok) error(502, 'Posting failed');
-	return created.data;
+	return { ...created.data, createdAt };
 }
 
 /**
@@ -462,6 +462,15 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 	// One announcement, one thread of comments: a second click or an old tab makes no other.
 	if (found.article.bskyPost) error(409, 'This post is already on Bluesky.');
 	const { article, value: existing } = found;
+	const { fetch, locals } = getRequestEvent();
+	const thumb = await chooseThumb(
+		thumbSources(locals.client, fetch, {
+			did,
+			rkey: input.rkey,
+			// The cover is already in this account; the card can reuse it.
+			cover: isImageBlob(existing.coverImage) ? existing.coverImage : undefined
+		})
+	);
 	const { uri, cid } = await createPost(input, {
 		embed: {
 			$type: 'app.bsky.embed.external',
@@ -469,8 +478,7 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 				uri: `${SITE_URL}${articlePath(did, input.rkey)}`,
 				title: article.title,
 				description: article.description ?? '',
-				// The cover is already in this account; the card reuses it.
-				...(isImageBlob(existing.coverImage) ? { thumb: existing.coverImage } : {})
+				...(thumb ? { thumb } : {})
 			}
 		}
 	});
@@ -519,28 +527,17 @@ export const postToBluesky = command(
 				? parseExternalDocument(input.article.rkey, record, publication)
 				: parseArticle(author.did, input.article.rkey, record);
 			if (!shared) error(404, 'Post not found');
-			// Best-effort thumbnail upload so shared link cards keep the post's cover image.
-			let thumb: ArticleBlobRef | undefined;
-			if (shared.cover) {
-				const { locals } = getRequestEvent();
-				if (locals.client) {
-					try {
-						const bytes = await loadThumbnail(
-							imageUrl(author.did, shared.cover, 'thumbnail', 'jpeg'),
-							{ maxBytes: ARTICLE_LIMITS.coverBytes }
-						);
-						const copy = new Uint8Array(bytes.byteLength);
-						copy.set(bytes);
-						const uploaded = await locals.client.post('com.atproto.repo.uploadBlob', {
-							input: new Blob([copy], { type: 'image/jpeg' }),
-							signal: AbortSignal.timeout(10_000)
-						});
-						if (uploaded.ok && isBlobRef(uploaded.data.blob)) thumb = uploaded.data.blob;
-					} catch {
-						// Still post the link card without a thumbnail.
-					}
-				}
-			}
+			// A card without an image is still posted.
+			const { fetch, locals } = getRequestEvent();
+			const thumb = await chooseThumb(
+				thumbSources(locals.client, fetch, {
+					did: author.did,
+					rkey: shared.rkey,
+					// A post made elsewhere has no card here, only its cover.
+					card: !publication.url,
+					coverCid: shared.cover
+				})
+			);
 			embed = {
 				$type: 'app.bsky.embed.external',
 				external: {
@@ -551,11 +548,11 @@ export const postToBluesky = command(
 				}
 			};
 		}
-		const { uri } = await createPost(input, {
+		const { uri, cid, createdAt } = await createPost(input, {
 			...(embed ? { embed } : {}),
 			...(input.reply ? { reply: { root: input.reply, parent: input.reply } } : {})
 		});
-		return { uri };
+		return { uri, cid, createdAt };
 	}
 );
 

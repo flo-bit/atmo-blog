@@ -99,7 +99,8 @@ export interface OgRenderer {
 	renderHtml(
 		markup: string,
 		size: { width: number; height: number },
-		images?: Record<string, Uint8Array>
+		images?: Record<string, Uint8Array>,
+		output?: { format: 'png' | 'jpeg'; quality?: number }
 	): Promise<Uint8Array>;
 }
 
@@ -115,14 +116,15 @@ export async function withOgRenderer<T>(fn: (renderer: OgRenderer) => Promise<T>
 	try {
 		for (const font of ogFonts()) await takumi.registerFont(font);
 		return await fn({
-			async renderHtml(markup, { width, height }, images = {}) {
+			async renderHtml(markup, { width, height }, images = {}, output = { format: 'png' }) {
 				const parsed = await parseOgHtml(markup);
 				const node = extractEmojis(parsed.node, 'twemoji');
 				const emoji = await loadEmoji(node as TakumiNode);
 				return takumi.render(node, {
 					width,
 					height,
-					format: 'png',
+					format: output.format,
+					...(output.quality ? { quality: output.quality } : {}),
 					css: parsed.css,
 					images: [...Object.entries(images).map(([src, data]) => ({ src, data })), ...emoji].map(
 						(image) => ({ ...image, cache: 'none' as const })

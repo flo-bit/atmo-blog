@@ -1,7 +1,7 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { articlePath, type ArticleSummary } from '@atmo-dev/kit/articles-data';
-import { socialPostUrl } from '@atmo-dev/kit/social';
+import { socialPostUrl, type PostData } from '@atmo-dev/kit/social';
 import { SITE_URL, imageUrl } from './site.js';
 
 export const ui = $state({ login: false, createPublication: false });
@@ -36,13 +36,29 @@ export const composer = $state<{
 	};
 	/** The Bluesky post to reply to, and whose blog post that is. */
 	reply?: { uri: string; cid: string; name: string; text: string };
-	/** Counts the posts made, so that open comment threads can load again. */
+	/** Counts the posts made. */
 	posted: number;
-}>({ open: false, kind: 'share', session: 0, posted: 0 });
+	/**
+	 * Comments the viewer made here, newest first, by the post they reply to. Shown until the
+	 * thread loaded from the AppView has them.
+	 */
+	comments: Record<string, PostData[]>;
+}>({ open: false, kind: 'share', session: 0, posted: 0, comments: {} });
 
 /** Where a post is read: on its own site when it was made elsewhere. */
 export const postUrl = (did: string, post: Pick<ArticleSummary, 'rkey' | 'url'>) =>
 	post.url ?? `${SITE_URL}${articlePath(did, post.rkey)}`;
+
+/**
+ * The image the posted card gets: a post's own link preview, or for one made elsewhere its cover
+ * (see `thumbSources` in blog.remote.ts).
+ */
+export const cardImage = (did: string, post: Pick<ArticleSummary, 'rkey' | 'url' | 'cover'>) =>
+	post.url
+		? post.cover
+			? imageUrl(did, post.cover, 'thumbnail')
+			: undefined
+		: `${articlePath(did, post.rkey)}/og.png`;
 
 const card = (did: string, post: Shared) => ({
 	did,
@@ -50,7 +66,7 @@ const card = (did: string, post: Shared) => ({
 	title: post.title,
 	description: post.description ?? '',
 	url: postUrl(did, post),
-	...(post.cover ? { image: imageUrl(did, post.cover, 'thumbnail') } : {})
+	...(cardImage(did, post) ? { image: cardImage(did, post) } : {})
 });
 
 function write(next: Pick<typeof composer, 'kind' | 'article' | 'reply'>) {
