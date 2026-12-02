@@ -5,6 +5,7 @@ Disallow: /settings
 Disallow: /publication/new
 Disallow: /api/
 Disallow: /oauth/
+Disallow: /xrpc/
 Disallow: /*/edit
 
 Sitemap: https://atmo.blog/sitemap.xml

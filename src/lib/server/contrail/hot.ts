@@ -45,6 +45,7 @@ type Ranking = { at: number; uris: string[] };
 const held = new WeakMap<object, Ranking>();
 const tableReady = new WeakMap<object, Promise<void>>();
 const inflight = new WeakMap<object, Promise<string[]>>();
+const peeked = new WeakMap<object, Ranking & { read: number }>();
 
 function ensureHotTable(db: Database): Promise<void> {
 	let ready = tableReady.get(db);
@@ -65,6 +66,25 @@ function ensureHotTable(db: Database): Promise<void> {
 	return ready;
 }
 
+/**
+ * The ranking as last worked out, however old, without working it out: for the public API,
+ * which must not let a burst of requests compute it. Scheduled ingestion keeps it fresh.
+ * Read from the table at most once a minute per isolate.
+ */
+export async function storedRanking(db: Database, nowMs = Date.now()): Promise<string[]> {
+	const cached = held.get(db);
+	if (cached && nowMs - cached.at < TTL_MS) return cached.uris;
+	const peek = peeked.get(db);
+	if (peek && nowMs - peek.read < 60_000) return peek.uris;
+	// No table yet: nothing ranked yet.
+	const row = await db
+		.prepare('SELECT computed_at, uris FROM blog_hot WHERE id = 1')
+		.first<{ computed_at: number; uris: string }>()
+		.catch(() => null);
+	const uris: string[] = row ? JSON.parse(row.uris) : [];
+	peeked.set(db, { at: Number(row?.computed_at ?? 0), read: nowMs, uris });
+	return uris;
+}
 /**
  * The ranking, worked out at most once an hour. It is kept in the index database, so every
  * worker serves the same list, and in memory, so most requests do not read it at all.

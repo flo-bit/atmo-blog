@@ -2,6 +2,7 @@ export * as AppBskyActorProfile from "./types/app/bsky/actor/profile.js";
 export * as BlogAtmoContentMarkdown from "./types/blog/atmo/content/markdown.js";
 export * as BlogAtmoIndexDocumentGetRecord from "./types/blog/atmo/index/document/getRecord.js";
 export * as BlogAtmoIndexDocumentListDiscover from "./types/blog/atmo/index/document/listDiscover.js";
+export * as BlogAtmoIndexDocumentListHot from "./types/blog/atmo/index/document/listHot.js";
 export * as BlogAtmoIndexDocumentListRecords from "./types/blog/atmo/index/document/listRecords.js";
 export * as BlogAtmoIndexGetCursor from "./types/blog/atmo/index/getCursor.js";
 export * as BlogAtmoIndexGetProfile from "./types/blog/atmo/index/getProfile.js";

@@ -27,8 +27,12 @@ export const handle: AtprotoAuth['handle'] = async (input) => {
 			headers: { location: `${SITE_URL}${url.pathname}${url.search}`, 'cache-control': 'no-store' }
 		});
 	}
-	const response = await getAuth().handle(input);
+	// The public API is the same for everyone: it neither reads nor refreshes a session.
+	const isApi = url.pathname.startsWith('/xrpc/');
+	if (isApi) Object.assign(input.event.locals, { session: null, client: null, did: null });
+	const response = isApi ? await input.resolve(input.event) : await getAuth().handle(input);
 	const headers = new Headers(response.headers);
+	if (isApi) headers.delete('set-cookie');
 
 	if (!headers.has('x-content-type-options')) headers.set('x-content-type-options', 'nosniff');
 	if (!headers.has('referrer-policy'))
@@ -39,8 +43,8 @@ export const handle: AtprotoAuth['handle'] = async (input) => {
 	const contentType = headers.get('content-type') ?? '';
 	const isHtml = contentType.includes('text/html');
 	const isPersonalized =
-		!!event.locals.did ||
-		event.cookies.get(READ_HERE_COOKIE) === '1' ||
+		(!isApi && !!event.locals.did) ||
+		(!isApi && event.cookies.get(READ_HERE_COOKIE) === '1') ||
 		PRIVATE_PATH.test(event.url.pathname) ||
 		headers.has('set-cookie');
 

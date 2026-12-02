@@ -86,4 +86,32 @@ describe('hooks.server security and caching headers', () => {
 		expect(res.headers.get('cache-control')).toBe('public, max-age=300');
 		expect(res.headers.get('vary')).toBeNull();
 	});
+
+	it('serves the public API without sign-in, cookies or private caching', async () => {
+		authHandle.mockClear();
+		const resolve = vi.fn(
+			async () =>
+				new Response('{}', {
+					headers: {
+						'content-type': 'application/json',
+						'cache-control': 'public, max-age=60, s-maxage=60',
+						'access-control-allow-origin': '*',
+						'set-cookie': 'x=1'
+					}
+				})
+		);
+		const locals: Record<string, unknown> = { did: 'did:plc:alice' };
+		const event = {
+			url: new URL('https://atmo.blog/xrpc/blog.atmo.index.document.listHot'),
+			locals,
+			cookies: { get: () => '1' }
+		};
+		const res = await handle({ event, resolve } as never);
+		expect(authHandle).not.toHaveBeenCalled();
+		expect(locals.did).toBeNull();
+		expect(res.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=60');
+		expect(res.headers.get('access-control-allow-origin')).toBe('*');
+		expect(res.headers.get('set-cookie')).toBeNull();
+		expect(res.headers.get('vary')).toBeNull();
+	});
 });

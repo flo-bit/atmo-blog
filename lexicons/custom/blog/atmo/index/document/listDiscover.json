@@ -4,15 +4,23 @@
 	"defs": {
 		"main": {
 			"type": "query",
-			"description": "The newest site.standard.document records that are in a publication of their own account, without bridged accounts.",
+			"description": "Newest posts first, as on atmo.blog's Discover page: posts in a publication of their own account, without bridged or hidden accounts, publications that opted out of Discover, Blento publications, or posts with moderation labels. A page can hold fewer than `limit` records; follow `cursor` until it is absent.",
 			"parameters": {
 				"type": "params",
 				"properties": {
-					"limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 },
-					"cursor": { "type": "string" },
+					"limit": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 50,
+						"default": 25
+					},
+					"cursor": {
+						"type": "string",
+						"maxLength": 512
+					},
 					"profiles": {
 						"type": "boolean",
-						"description": "Include indexed profile and identity information"
+						"description": "Include the authors' handles and indexed profiles"
 					},
 					"hydratePublication": {
 						"type": "boolean",
@@ -28,9 +36,14 @@
 					"properties": {
 						"records": {
 							"type": "array",
-							"items": { "type": "ref", "ref": "blog.atmo.index.document.listRecords#record" }
+							"items": {
+								"type": "ref",
+								"ref": "blog.atmo.index.document.listRecords#record"
+							}
 						},
-						"cursor": { "type": "string" },
+						"cursor": {
+							"type": "string"
+						},
 						"profiles": {
 							"type": "array",
 							"items": {

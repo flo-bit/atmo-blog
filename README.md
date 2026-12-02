@@ -144,6 +144,46 @@ The ranking is worked out at most once an hour and kept in the index database (`
 a new recommendation can take up to an hour to move a post. Scheduled ingestion refreshes it;
 without that, the first request after the hour does.
 
+## API
+
+Two public read methods, for any app and any origin (`src/routes/xrpc/[...path]/+server.ts`,
+`src/lib/server/api.ts`). GET only, no sign-in, CORS `*`.
+
+| Method                                  | Lists                                 | Cached |
+| --------------------------------------- | ------------------------------------- | ------ |
+| `blog.atmo.index.document.listDiscover` | Newest posts first                    | 60 s   |
+| `blog.atmo.index.document.listHot`      | Discover's ranking (refreshed hourly) | 300 s  |
+
+Parameters, nothing else (anything unknown, repeated or invalid is a 400):
+
+- `limit`: 1–50, default 25.
+- `cursor`: from the previous page. A page may hold fewer than `limit` posts; it is the last
+  page only when `cursor` is absent.
+- `hydratePublication=true`: the post's publication record as `publication`.
+- `profiles=true`: `profiles`, with each shown author's `did`, `handle` and, when indexed, their
+  `app.bsky.actor.profile` (`uri`, `cid`, `value`).
+
+Each record is Contrail's: `uri`, `cid`, `did`, `collection`, `rkey`, `time_us`, `value` (the
+`site.standard.document`), and `recommendsCount` and `selfLabels` where there are any. Lexicons:
+[`listDiscover`](lexicons/custom/blog/atmo/index/document/listDiscover.json),
+[`listHot`](lexicons/custom/blog/atmo/index/document/listHot.json).
+
+```sh
+curl 'https://atmo.blog/xrpc/blog.atmo.index.document.listHot?limit=10&profiles=true&hydratePublication=true'
+```
+
+Left out, as on Discover: posts outside a publication of their own account, publications that
+opted out of Discover and Blento ones, bridged accounts, accounts and records taken down or
+hidden by moderation, posts whose record, publication or profile carries a label Discover hides,
+and accounts asking not to be shown to logged-out readers (`!no-unauthenticated`). Other index
+methods (`listRecords`, `getRecord`, `getProfile`, settings, subscriptions, recommendations,
+cursors) are not served.
+
+Responses are the same for everyone (no cookies are read) and kept in Cloudflare's cache for
+the time above, by their parameters. `listHot` never works out the ranking: it reads what
+scheduled ingestion stored. A page costs two to four index queries per round of reading, at
+most three rounds.
+
 ## Records
 
 **Publication** — `site.standard.publication`, with
