@@ -165,30 +165,6 @@
 		reading ? viewer && 'sm:ml-18 sm:pointer-fine:ml-0' : 'sm:ml-18'
 	]}
 >
-	{#if !viewer && reading}
-		<nav
-			aria-label="Site"
-			class="mx-auto flex w-full max-w-2xl items-center justify-between px-5 pt-5 text-sm text-base-500 sm:px-6"
-		>
-			<div class="flex items-center gap-4">
-				<a
-					href="/"
-					class="rounded-sm font-semibold text-base-900 hover:text-accent-700 dark:text-base-100 dark:hover:text-accent-300"
-					>{SITE_NAME}</a
-				>
-				<a href="/discover" class="rounded-sm hover:text-base-950 dark:hover:text-base-50"
-					>Discover</a
-				>
-			</div>
-			<button
-				type="button"
-				onclick={() => (ui.login = true)}
-				class="cursor-pointer rounded-sm font-medium hover:text-base-950 dark:hover:text-base-50"
-			>
-				Sign in
-			</button>
-		</nav>
-	{/if}
 	{@render children()}
 	{#if !writing}
 		<LegalFooter links={legalFooterLinks} class="mt-auto px-5" />
