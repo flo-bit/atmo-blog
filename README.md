@@ -65,6 +65,8 @@ Link preview cards need two tables in the local database, once (see
 pnpm exec wrangler d1 execute atmo-blog-index-2 --local --file scripts/og-cache-schema.sql
 ```
 
+`pnpm og:generate` redraws `static/og.png`, the preview for pages without their own (Playwright).
+
 To run the built Worker, with the same local index and the cron handler:
 
 ```sh
