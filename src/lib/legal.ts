@@ -32,12 +32,12 @@ export function reportEmailHref(
 	return `mailto:${REPORT_EMAIL}?${query.toString().replace(/\+/g, '%20')}`;
 }
 
-// App-owned drafts, not runtime-generated policy text. Review before publication;
-// in particular, the imprint still needs the operator's full postal address.
+// App-owned policy text, published 2026-12-02. The imprint has no postal address yet.
 export const legalDocuments: Record<'terms' | 'privacy' | 'imprint', LegalDocumentData> = {
 	terms: {
 		title: 'Terms of service',
-		status: 'draft',
+		status: 'published',
+		updated: '2026-12-02',
 		sections: [
 			{
 				id: 'service',
@@ -90,7 +90,8 @@ export const legalDocuments: Record<'terms' | 'privacy' | 'imprint', LegalDocume
 	},
 	privacy: {
 		title: 'Privacy policy',
-		status: 'draft',
+		status: 'published',
+		updated: '2026-12-02',
 		sections: [
 			{
 				id: 'contact',
@@ -142,7 +143,8 @@ export const legalDocuments: Record<'terms' | 'privacy' | 'imprint', LegalDocume
 	},
 	imprint: {
 		title: 'Imprint',
-		status: 'draft',
+		status: 'published',
+		updated: '2026-12-02',
 		sections: [
 			{ id: 'operator', title: 'Operator', address: ['Florian Killius'], links: contact },
 			{

@@ -25,10 +25,10 @@ describe('legal pages and data label', () => {
 		expect(legalFooterLinks.data).toBe('/data');
 	});
 
-	it('keeps unreviewed policies as drafts without invented dates and uses Atmosphere wording', () => {
+	it('publishes the policies with a revision date and uses Atmosphere wording', () => {
 		for (const document of Object.values(legalDocuments)) {
-			expect(document.status).toBe('draft');
-			expect(document.updated).toBeUndefined();
+			expect(document.status).toBe('published');
+			expect(document.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 			const copy = JSON.stringify(document);
 			expect(copy).not.toMatch(/atproto|at protocol/i);
 		}
