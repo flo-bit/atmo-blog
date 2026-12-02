@@ -195,7 +195,8 @@ CommonMark, `~~strikethrough~~`, `==highlights==`, callouts (blockquotes beginni
 `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`), tables, footnotes (`[^1]`), task lists
 (`- [ ]`) and math (`$x^2$` in a line, `$$` on lines of their own). A newline inside a paragraph
 wraps; a line break is `\` at the end of a line. A link alone in its own paragraph becomes an embed
-(posts, profiles, YouTube, GIFs, events, and other posts here). Raw HTML is shown as text.
+(posts, profiles, YouTube, GIFs, events, and other posts here). So does a
+[mini-app](#mini-apps)'s address alone on its line. Raw HTML is shown as text.
 
 Pasting a whole Markdown file works: front matter is dropped, and its `title` or a leading
 `# Heading` becomes the post title when there is none yet.
@@ -204,6 +205,28 @@ Code blocks that name a language are highlighted on the server with highlight.js
 languages) when a post is shown, and formulas are rendered there with KaTeX, so reading a post
 loads no highlighting or math code; only article pages carry KaTeX's stylesheet, and its fonts
 load when a formula uses them. The editor shows code and TeX as their source.
+
+## Mini-apps
+
+A line that is only a mini-app's address, `at://<did>/ing.dasl.masl/<rkey>` (a
+[DASL web tile](https://dasl.ing/tiles.html)), is shown as its card, in the post and in the editor.
+It is the plain address in the Markdown; there is no syntax of its own. Addresses with a handle
+instead of a DID, with anything after the record key, or inside a sentence stay text.
+
+- The card is Kit's `TilePlayer` (`tileLinkEmbed` from `@atmo-dev/kit/tiles`, in
+  `src/lib/embeds.ts`). It shows the tile's own `name`, `description` and screenshot or icon, read
+  from its record on the author's PDS by the server (`src/lib/server/tiles.ts`, Kit's
+  `loadTileCard`) and kept in the edge cache for an hour. The picture loads from Bluesky's image
+  CDN. Pages load it ahead with the other embeds; the editor asks the server (`loadTile` in
+  `blog.remote.ts`).
+- Nothing of the tile loads before Play. Then it runs in a sandboxed frame served by
+  `load.webtil.es`, with its files from the author's PDS. One host for the app runs at most two
+  at a time and stops all of them on every navigation.
+- The author's account labels decide, as for posts: hidden accounts' tiles cannot be played and
+  say why, warning labels cover the picture, and accounts not shown here (unknown or bridged) are
+  not played either. A tile whose record cannot be found stays a plain address.
+- In development SvelteKit warns once about `history.pushState` (`history_api_conflict`): the
+  player uses the History API itself, on purpose (see Kit's `docs/tiles.md`).
 
 ## Images
 

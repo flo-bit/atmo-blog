@@ -30,6 +30,7 @@ import { getAuth } from './atproto/index.js';
 import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
 import { loadThumbnail } from './server/og/thumbnail.js';
+import { tileCard } from './server/tiles.js';
 import { inlineFor, listed } from './server/publication.js';
 import {
 	getAnyPublication,
@@ -589,4 +590,9 @@ export const loadLinkedArticle = query(
 			publication: publication.name
 		};
 	}
+);
+
+/** The card of a mini-app's at-URI: its own name and picture, its author, and their verdict. */
+export const loadTile = query(v.object({ uri: v.pipe(v.string(), v.maxLength(600)) }), (input) =>
+	tileCard(input.uri)
 );

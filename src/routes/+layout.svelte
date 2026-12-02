@@ -1,7 +1,9 @@
 <script lang="ts">
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { MediaQuery } from 'svelte/reactivity';
 	import {
 		AccountMenu,
 		AtTags,
@@ -22,12 +24,11 @@
 	import { chosenScopes, loginPermissions } from '#lib/permissions.js';
 	import { SITE_NAME, profilePath } from '#lib/site.js';
 	import { composer, newPost, ui } from '#lib/ui.svelte.js';
-	import { linkEmbeds } from '#lib/embeds.js';
+	import { embedsFor, tileHost } from '#lib/embeds.js';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 	const searchActors = createActorSearch();
-	setLinkEmbeds({ embeds: linkEmbeds });
 	let viewer = $derived(data.viewer);
 	let path = $derived(page.url.pathname);
 	let title = $derived(page.error ? `${page.status} ${page.error.message}` : page.data.pageTitle);
@@ -57,6 +58,16 @@
 			removeEventListener('pointermove', move);
 			document.documentElement.removeEventListener('pointerleave', leave);
 		};
+	});
+
+	// A mini-app in place leaves room for the bar a phone has at the bottom; nothing stays at
+	// the top of the window. It stops when the app goes to another page.
+	const phone = new MediaQuery('max-width: 39.999rem');
+	let bar = $derived(phone.current && (!!viewer || !reading) ? 62 : 0);
+	let embeds = $derived(embedsFor({ chrome: bar, top: 0 }));
+	setLinkEmbeds(() => ({ embeds }));
+	beforeNavigate(({ willUnload }) => {
+		if (!willUnload) void tileHost.stopAll();
 	});
 
 	const away =
