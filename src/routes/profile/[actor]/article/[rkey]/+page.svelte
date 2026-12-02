@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Avatar, Button, Icon, PaletteApply, PostComments } from '@atmo-dev/kit';
+	import { Avatar, Button, Icon, PaletteApply } from '@atmo-dev/kit';
 	import {
 		ArticleView,
 		PublicationIcon,
@@ -11,6 +11,7 @@
 	} from '@atmo-dev/kit/articles';
 	import { Share } from '@sketchyicons/svelte';
 	import { deleteArticle } from '#lib/blog.remote.js';
+	import Comments from '#lib/components/Comments.svelte';
 	import MathStyles from '#lib/components/MathStyles.svelte';
 	import RecommendButton from '#lib/components/RecommendButton.svelte';
 	import ReportModal from '#lib/components/ReportModal.svelte';
@@ -221,10 +222,10 @@
 		{#if article.bskyPost}
 			<section aria-labelledby="comments-heading" class="mt-14">
 				<h2 id="comments-heading" class="mb-4 text-xl font-semibold tracking-tight">Comments</h2>
-				<PostComments
+				<Comments
 					postUri={article.bskyPost}
 					oncomment={canComment(article) ? () => comment(article, author) : undefined}
-					refresh={composer.posted}
+					pending={composer.comments[article.bskyPost]}
 				/>
 			</section>
 		{/if}

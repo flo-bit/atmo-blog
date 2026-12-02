@@ -11,6 +11,7 @@
 	import { requestPermissions } from '@svelte-atproto/oauth/client';
 	import { announceArticle, postToBluesky } from '../blog.remote.js';
 	import { BLUESKY_POST, BLUESKY_POST_SCOPE } from '../site.js';
+	import { pendingComment } from '../comments.js';
 	import { composer } from '../ui.svelte.js';
 
 	// The kit's composer, for the three posts this app writes: sharing a blog post, commenting
@@ -39,12 +40,20 @@
 				await announceArticle({ rkey: article.rkey, ...written });
 				await invalidateAll();
 			} else {
-				await postToBluesky({
+				const created = await postToBluesky({
 					...written,
 					// A card the author removed is not added back.
 					article: article && post.link ? { did: article.did, rkey: article.rkey } : undefined,
 					reply: composer.reply && { uri: composer.reply.uri, cid: composer.reply.cid }
 				});
+				// Shown at once: the AppView takes a moment to have it.
+				const parent = composer.reply?.uri;
+				const did = page.data.viewer?.did;
+				if (parent && did)
+					composer.comments[parent] = [
+						pendingComment({ ...viewer, did }, { ...created, ...written }),
+						...(composer.comments[parent] ?? [])
+					];
 			}
 		} catch (error) {
 			throw new Error(
