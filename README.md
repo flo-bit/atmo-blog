@@ -271,9 +271,10 @@ wraps; a line break is `\` at the end of a line. A link alone in its own paragra
 Pasting a whole Markdown file works: front matter is dropped, and its `title` or a leading
 `# Heading` becomes the post title when there is none yet.
 
-Code blocks that name a language are highlighted on the server with highlight.js (its common
-languages) when a post is shown, and formulas are rendered there with KaTeX, so reading a post
-loads no highlighting or math code; only article pages carry KaTeX's stylesheet, and its fonts
+Code blocks are highlighted on the server with highlight.js (its common languages and
+Dockerfile) when a post is shown; one that names no language is guessed among the languages
+the editor guesses (`src/lib/server/highlight.ts`), so it reads as it was written. Formulas
+are rendered there with KaTeX, so reading a post loads no highlighting or math code; only article pages carry KaTeX's stylesheet, and its fonts
 load when a formula uses them. The editor highlights code itself as it is written (Kit's
 lowlight, loaded with the first code block) and shows TeX as its source.
 
