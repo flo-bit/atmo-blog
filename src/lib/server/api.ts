@@ -16,14 +16,12 @@ import { storedRanking } from './contrail/hot.js';
 import { isBridgy, loadActor, publicationPost } from './repo.js';
 
 // The public read API: `blog.atmo.index.document.listDiscover` and `.listHot`. Both read the
-// index, take only the parameters below, and leave out everything Discover leaves out. The only
-// network request is the cached account lookup for an author the index has no identity for.
+// index, take only the parameters below, and leave out everything Discover leaves out. It lists
+// posts; their text is read from the author's own server. The only network requests are the
+// cached account lookups for authors the index has no identity for, at most `MAX_LOOKUPS` each.
 
-export const API_METHODS = [
-	'blog.atmo.index.document.listDiscover',
-	'blog.atmo.index.document.listHot'
-] as const;
-export type ApiMethod = (typeof API_METHODS)[number];
+export { API_METHODS, type ApiMethod } from './api-methods.js';
+import type { ApiMethod } from './api-methods.js';
 
 export const MAX_LIMIT = 50;
 export const DEFAULT_LIMIT = 25;
@@ -75,8 +73,27 @@ export const cacheKey = (method: ApiMethod, params: Params) =>
 	`${method}?limit=${params.limit}&cursor=${encodeURIComponent(params.cursor ?? '')}` +
 	`&p=${params.hydratePublication ? 1 : 0}&a=${params.profiles ? 1 : 0}`;
 
-/** Contrail's time cursor: base64url JSON `{ t, u, k: 'time' }`. Anything else is refused. */
-function checkTimeCursor(cursor: string) {
+/** Posts' times are never later than when they were seen; this allows for clocks. */
+const FUTURE_SLACK_US = 5 * 60 * 1_000_000;
+const oldest = new WeakMap<object, { at: number; us: number }>();
+
+/** The time of the oldest indexed post: one index row, read at most hourly per isolate. */
+async function oldestTimeUs(db: Database, nowMs: number) {
+	const held = oldest.get(db);
+	if (held && nowMs - held.at < 3_600_000) return held.us;
+	const row = await db
+		.prepare(`SELECT MIN(time_us) AS us FROM ${recordsTableName('document')}`)
+		.first<{ us: number | null }>();
+	const us = Number(row?.us ?? 0);
+	oldest.set(db, { at: nowMs, us });
+	return us;
+}
+
+/**
+ * Contrail's time cursor: base64url JSON `{ t, u, k: 'time' }`, with `t` between the oldest
+ * indexed post and now. Anything else is refused.
+ */
+async function checkTimeCursor(db: Database, cursor: string, nowMs = Date.now()) {
 	if (!/^[A-Za-z0-9_-]+$/.test(cursor)) throw new InvalidRequest('Invalid cursor');
 	let payload: { t?: unknown; u?: unknown; k?: unknown };
 	try {
@@ -90,8 +107,12 @@ function checkTimeCursor(cursor: string) {
 		payload.k !== 'time' ||
 		!Number.isSafeInteger(payload.t) ||
 		typeof payload.u !== 'string' ||
-		!payload.u.startsWith('at://')
+		!payload.u.startsWith('at://') ||
+		payload.u.length > 300
 	)
+		throw new InvalidRequest('Invalid cursor');
+	const t = payload.t as number;
+	if (t > nowMs * 1000 + FUTURE_SLACK_US || t < (await oldestTimeUs(db, nowMs)))
 		throw new InvalidRequest('Invalid cursor');
 }
 
@@ -122,6 +143,13 @@ type Formatted = {
 	[key: string]: unknown;
 };
 
+/** A listing: the post's text is left out, and read from the author's own server. */
+function withoutBody(value: unknown) {
+	if (!value || typeof value !== 'object') return value;
+	const { content: _content, textContent: _text, ...rest } = value as Record<string, unknown>;
+	return rest;
+}
+
 /** As Contrail formats a record. */
 function format(row: Omit<RecordRow, 'indexed_at'>, value: unknown): Formatted {
 	const selfLabels = contrailSelfLabels(value);
@@ -136,6 +164,13 @@ function format(row: Omit<RecordRow, 'indexed_at'>, value: unknown): Formatted {
 		...(selfLabels.length ? { selfLabels } : {})
 	};
 }
+
+/**
+ * Account lookups one request may make. Past it, the page ends before the first post whose
+ * author is not known yet, with a cursor there; the lookups made are cached for the next one.
+ */
+export const MAX_LOOKUPS = 20;
+type Budget = { lookups: number };
 
 type Profile = {
 	did: string;
@@ -154,9 +189,10 @@ const marks = (count: number) => Array.from({ length: count }, () => '?').join('
  * for is looked up as the pages do (`loadActor`, cached), and left out when that fails: bridged
  * accounts and accounts without an HTTPS PDS are refused there.
  */
-async function loadProfiles(db: Database, dids: string[]) {
+async function loadProfiles(db: Database, dids: string[], budget: Budget) {
 	const result = new Map<string, Profile>();
-	if (!dids.length) return result;
+	const deferred = new Set<string>();
+	if (!dids.length) return { result, deferred };
 	const table = recordsTableName('profile');
 	const { results } = await db
 		.prepare(
@@ -181,16 +217,29 @@ async function loadProfiles(db: Database, dids: string[]) {
 			time_us: number | null;
 			hidden: number;
 		}>();
+	// Lookups are given out in page order, so that the first undecided author always gets one.
+	const byDid = new Map((results ?? []).map((row) => [row.did, row]));
+	const rows = dids.flatMap((did) => byDid.get(did) ?? []);
+	const lookup = new Set<string>();
+	for (const row of rows) {
+		if (row.handle && row.pds) continue;
+		if (budget.lookups > 0) {
+			budget.lookups--;
+			lookup.add(row.did);
+		} else deferred.add(row.did);
+	}
 	await Promise.all(
-		(results ?? []).map(async (row) => {
+		rows.map(async (row) => {
+			if (deferred.has(row.did)) return;
 			let handle = row.handle;
 			if (handle && row.pds && (!row.pds.startsWith('https://') || isBridgy(handle, row.pds)))
 				return;
-			if (!handle || !row.pds) {
+			if (lookup.has(row.did)) {
 				const actor = await loadActor(row.did).catch(() => undefined);
 				if (!actor || actor.did !== row.did) return;
 				handle = actor.handle;
 			}
+			if (!handle) return;
 			const value = row.record ? JSON.parse(row.record) : undefined;
 			result.set(row.did, {
 				did: row.did,
@@ -215,7 +264,7 @@ async function loadProfiles(db: Database, dids: string[]) {
 			});
 		})
 	);
-	return result;
+	return { result, deferred };
 }
 
 /**
@@ -226,7 +275,8 @@ async function present(
 	db: Database,
 	config: ResolvedContrailConfig,
 	rows: (RecordRow & { counts?: Record<string, number> })[],
-	params: Params
+	params: Params,
+	budget: Budget
 ) {
 	const docs = rows.map((row) => ({ row, value: row.record ? JSON.parse(row.record) : null }));
 	const sites = [
@@ -247,7 +297,11 @@ async function present(
 			publications.set(row.uri, format({ ...row, collection: PUBLICATION_COLLECTION }, value));
 		}
 	}
-	const profiles = await loadProfiles(db, [...new Set(docs.map(({ row }) => row.did))]);
+	const { result: profiles, deferred } = await loadProfiles(
+		db,
+		[...new Set(docs.map(({ row }) => row.did))],
+		budget
+	);
 	const collection = nsidForShortName(config, 'document') ?? 'site.standard.document';
 
 	const records: Formatted[] = [];
@@ -263,7 +317,7 @@ async function present(
 		const labels = [extractSelfLabels(value), extractSelfLabels(publication.value), author.labels];
 		if (shouldExcludeFromPublicFeeds(...labels)) continue;
 		if (author.labels.includes(NO_UNAUTHENTICATED)) continue;
-		const record = format({ ...row, collection }, value);
+		const record = format({ ...row, collection }, withoutBody(value));
 		const recommends = row.counts?.['recommend'];
 		if (recommends) record.recommendsCount = recommends;
 		if (params.hydratePublication) record.publication = publication;
@@ -272,6 +326,8 @@ async function present(
 	const shown = new Set(records.map((record) => record.did));
 	return {
 		records,
+		/** The first row whose author could not be looked up within the budget. */
+		stop: docs.findIndex(({ row }) => deferred.has(row.did)),
 		...(params.profiles
 			? {
 					profiles: [...shown].map((did) => {
@@ -285,7 +341,9 @@ async function present(
 	};
 }
 
-export type ApiResponse = Awaited<ReturnType<typeof present>> & { cursor?: string };
+export type ApiResponse = Omit<Awaited<ReturnType<typeof present>>, 'stop'> & {
+	cursor?: string;
+};
 
 /**
  * Rounds of reading at most. Labels and profiles are checked after the query, so a round can
@@ -293,6 +351,8 @@ export type ApiResponse = Awaited<ReturnType<typeof present>> & { cursor?: strin
  * the last row used, so that no post is passed over.
  */
 export const MAX_ROUNDS = 3;
+/** A page further on reads less: it costs the most, and is the least likely to be wanted. */
+const CURSORED_ROUNDS = 2;
 const batch = (missing: number) => Math.min(MAX_LIMIT, Math.max(missing * 2, 10));
 
 type Contrail = { config: ResolvedContrailConfig; query: QueryFn };
@@ -304,17 +364,29 @@ async function fill(
 	db: Database,
 	contrail: Contrail,
 	params: Params,
-	read: (size: number, cursor: string | undefined) => Promise<Read>
+	read: (size: number, cursor: string | undefined) => Promise<Read>,
+	/** The request had no cursor: `params.cursor` is only where the list starts. */
+	initial = !params.cursor
 ): Promise<ApiResponse> {
 	const records: Formatted[] = [];
 	const profiles = new Map<string, unknown>();
 	let cursor = params.cursor;
-	for (let round = 0; round < MAX_ROUNDS && records.length < params.limit; round++) {
+	const budget = { lookups: MAX_LOOKUPS };
+	const rounds = params.cursor && !initial ? CURSORED_ROUNDS : MAX_ROUNDS;
+	let stopped = false;
+	for (let round = 0; round < rounds && records.length < params.limit && !stopped; round++) {
 		const page = await read(batch(params.limit - records.length), cursor);
-		const shown = await present(db, contrail.config, page.rows, params);
+		const shown = await present(db, contrail.config, page.rows, params, budget);
 		const kept = new Map(shown.records.map((record) => [record.uri, record]));
+		const before = cursor;
 		cursor = page.end;
 		for (const [index, row] of page.rows.entries()) {
+			if (index === shown.stop) {
+				// Not known yet: the next page starts here.
+				cursor = index > 0 ? page.after(index - 1) : before;
+				stopped = true;
+				break;
+			}
 			const record = kept.get(row.uri);
 			if (record) records.push(record);
 			if (records.length === params.limit) {
@@ -346,7 +418,7 @@ export async function listDiscover(
 	contrail: Contrail,
 	params: Params
 ): Promise<ApiResponse> {
-	if (params.cursor) checkTimeCursor(params.cursor);
+	if (params.cursor) await checkTimeCursor(db, params.cursor);
 	const where = await source(db, contrail.config);
 	return fill(db, contrail, params, async (limit, cursor) => {
 		const { records, cursor: end } = await contrail.query(
@@ -364,7 +436,10 @@ type QueryFn = (
 	db: Database
 ) => Promise<{ records: Row[]; cursor?: string }>;
 
-/** Discover's ranking, best first, from the hourly table. */
+/**
+ * Discover's ranking, best first, from the hourly table. The cursor is a position in it: when
+ * the ranking is refreshed, a client paging through may see a post twice or miss one.
+ */
 export async function listHot(
 	db: Database,
 	contrail: Contrail,
@@ -374,7 +449,7 @@ export async function listHot(
 	const ranked = await storedRanking(db);
 	if (start > ranked.length) throw new InvalidRequest('Invalid cursor');
 	const where = await source(db, contrail.config);
-	return fill(db, contrail, { ...params, cursor: String(start) }, async (limit, cursor) => {
+	const read = async (limit: number, cursor: string | undefined): Promise<Read> => {
 		const offset = Number(cursor);
 		const uris = ranked.slice(offset, offset + limit);
 		const next = offset + uris.length;
@@ -399,5 +474,6 @@ export async function listHot(
 			end,
 			after: (index) => String(uris.indexOf(rows[index].uri) + offset + 1)
 		};
-	});
+	};
+	return fill(db, contrail, { ...params, cursor: String(start) }, read, !params.cursor);
 }

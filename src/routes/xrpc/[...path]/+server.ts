@@ -8,6 +8,7 @@ import {
 	type ApiMethod
 } from '#lib/server/api.js';
 import { index } from '#lib/server/contrail/runtime.js';
+import { env } from 'cloudflare:workers';
 import type { RequestHandler } from './$types';
 
 // The public read API. GET only, for any origin, the same for everyone: no cookies are read
@@ -45,13 +46,46 @@ const edgeCache = () =>
 		? (caches as unknown as { default: Cache }).default
 		: undefined;
 
-export const GET: RequestHandler = async ({ params, url }) => {
+const notFound = () =>
+	json(
+		{ error: 'MethodNotImplemented', message: 'Method not implemented' },
+		404,
+		'public, max-age=300'
+	);
+
+/**
+ * Requests a client address may make a minute (`API_LIMIT` in `wrangler.jsonc`), counted
+ * before the cache: a client that pages fast is slowed down whether or not it is served from
+ * it. Without the binding (tests, Vite dev) there is no limit.
+ */
+async function limited(address: string) {
+	const limiter = (env as Partial<Cloudflare.Env>).API_LIMIT;
+	if (!limiter) return false;
+	try {
+		return !(await limiter.limit({ key: address })).success;
+	} catch {
+		// A limiter that fails does not take the API down.
+		return false;
+	}
+}
+
+export const GET: RequestHandler = async ({ params, url, getClientAddress }) => {
 	const method = params.path;
-	if (!isMethod(method))
-		return json(
-			{ error: 'MethodNotImplemented', message: 'Method not implemented' },
-			404,
-			'public, max-age=3600'
+	if (!isMethod(method)) return notFound();
+	if (await limited(getClientAddress()))
+		return new Response(
+			JSON.stringify({ error: 'RateLimitExceeded', message: 'Too many requests' }),
+			{
+				status: 429,
+				headers: {
+					...CORS,
+					'content-type': 'application/json',
+					'cache-control': 'no-store',
+					'retry-after': '60',
+					// Lets a browser client read when to try again.
+					'access-control-expose-headers': 'retry-after'
+				}
+			}
 		);
 
 	let parsed: ReturnType<typeof parseParams>;
@@ -87,11 +121,13 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	return response;
 };
 
-export const OPTIONS: RequestHandler = () =>
-	new Response(null, {
-		status: 204,
-		headers: { ...CORS, 'access-control-allow-headers': 'content-type' }
-	});
+export const OPTIONS: RequestHandler = ({ params }) =>
+	isMethod(params.path)
+		? new Response(null, {
+				status: 204,
+				headers: { ...CORS, 'access-control-allow-headers': 'content-type' }
+			})
+		: new Response(null, { status: 404 });
 
 /** Not a read: nothing here changes anything. */
 export const fallback: RequestHandler = () =>

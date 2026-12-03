@@ -146,8 +146,8 @@ without that, the first request after the hour does.
 
 ## API
 
-Two public read methods, for any app and any origin (`src/routes/xrpc/[...path]/+server.ts`,
-`src/lib/server/api.ts`). GET only, no sign-in, CORS `*`.
+Two public read methods for listing posts, for any app and any origin
+(`src/routes/xrpc/[...path]/+server.ts`, `src/lib/server/api.ts`). GET only, no sign-in, CORS `*`.
 
 | Method                                  | Lists                                 | Cached |
 | --------------------------------------- | ------------------------------------- | ------ |
@@ -157,14 +157,18 @@ Two public read methods, for any app and any origin (`src/routes/xrpc/[...path]/
 Parameters, nothing else (anything unknown, repeated or invalid is a 400):
 
 - `limit`: 1–50, default 25.
-- `cursor`: from the previous page. A page may hold fewer than `limit` posts; it is the last
-  page only when `cursor` is absent.
+- `cursor`: from the previous page. A page may hold fewer than `limit` posts, even none; it is
+  the last page only when `cursor` is absent. `listHot`'s cursor is a position in the ranking:
+  when the ranking is refreshed, a client paging through it may see a post twice or miss one.
 - `hydratePublication=true`: the post's publication record as `publication`.
 - `profiles=true`: `profiles`, with each shown author's `did`, `handle` and, when indexed, their
   `app.bsky.actor.profile` (`uri`, `cid`, `value`).
 
 Each record is Contrail's: `uri`, `cid`, `did`, `collection`, `rkey`, `time_us`, `value` (the
-`site.standard.document`), and `recommendsCount` and `selfLabels` where there are any. Lexicons:
+`site.standard.document`), and `recommendsCount` and `selfLabels` where there are any. `value`
+leaves out the post's text (`content` and `textContent`): this is a listing, and the text is read
+from the author's own server (`com.atproto.repo.getRecord`). A post's web address is its
+publication's `url` followed by the document's `path`; build links that way. Lexicons:
 [`listDiscover`](lexicons/custom/blog/atmo/index/document/listDiscover.json),
 [`listHot`](lexicons/custom/blog/atmo/index/document/listHot.json).
 
@@ -172,17 +176,23 @@ Each record is Contrail's: `uri`, `cid`, `did`, `collection`, `rkey`, `time_us`,
 curl 'https://atmo.blog/xrpc/blog.atmo.index.document.listHot?limit=10&profiles=true&hydratePublication=true'
 ```
 
-Left out, as on Discover: posts outside a publication of their own account, publications that
-opted out of Discover and Blento ones, bridged accounts, accounts and records taken down or
-hidden by moderation, posts whose record, publication or profile carries a label Discover hides,
-and accounts asking not to be shown to logged-out readers (`!no-unauthenticated`). Other index
-methods (`listRecords`, `getRecord`, `getProfile`, settings, subscriptions, recommendations,
-cursors) are not served.
+Left out: everything Discover leaves out (posts outside a publication of their own account,
+publications that opted out of Discover and Blento ones, bridged and excluded accounts, accounts
+and records taken down or hidden by moderation, posts whose record or publication carries a label
+Discover hides), and besides, posts whose author's profile carries such a label or asks not to be
+shown to logged-out readers (`!no-unauthenticated`). Other index methods (`listRecords`,
+`getRecord`, `getProfile`, settings, subscriptions, recommendations, cursors) are not served.
 
-Responses are the same for everyone (no cookies are read) and kept in Cloudflare's cache for
-the time above, by their parameters. `listHot` never works out the ranking: it reads what
-scheduled ingestion stored. A page costs two to four index queries per round of reading, at
-most three rounds.
+Limits and cost:
+
+- 60 requests a minute per client address (`API_LIMIT` in `wrangler.jsonc`, counted per
+  Cloudflare location), then 429 with `Retry-After`.
+- Responses are the same for everyone (no cookies are read) and kept in Cloudflare's cache for
+  the time above, by their parameters. `listHot` never works out the ranking: it reads what
+  scheduled ingestion stored.
+- A page reads in rounds of three index queries, at most three rounds (two with a cursor). An
+  author the index has no identity for is looked up as the pages do, cached, at most 20 a request;
+  past that, the page ends before that author's post, with a cursor there.
 
 ## Records
 

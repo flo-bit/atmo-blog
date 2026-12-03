@@ -34,6 +34,10 @@
 		"OG_CYCLE_GENERATION_LIMIT": "6000",
 		"OG_BILLING_CYCLE_START_DAY": "13"
 	},
+	// The public API (/xrpc): requests per client address a minute, counted per Cloudflare location.
+	"ratelimits": [
+		{ "name": "API_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }
+	],
 	"r2_buckets": [{ "binding": "OG_IMAGES", "bucket_name": "atmo-blog-og-images" }],
 	"triggers": { "crons": ["*/1 * * * *"] },
 	"kv_namespaces": [

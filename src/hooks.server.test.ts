@@ -114,4 +114,16 @@ describe('hooks.server security and caching headers', () => {
 		expect(res.headers.get('set-cookie')).toBeNull();
 		expect(res.headers.get('vary')).toBeNull();
 	});
+
+	it('skips sign-in only for the API methods themselves', async () => {
+		for (const path of [
+			'/xrpc/other.method',
+			'/xrpc/',
+			'/xrpcx/blog.atmo.index.document.listHot'
+		]) {
+			authHandle.mockClear();
+			await run({ path });
+			expect(authHandle).toHaveBeenCalledTimes(1);
+		}
+	});
 });

@@ -1,7 +1,7 @@
 import { Contrail, createIngestEvent, ingestRecords, recordTimeUs } from '@atmo-dev/contrail';
 import { createSqliteDatabase } from '@atmo-dev/contrail/sqlite';
 import { describe, expect, it, vi } from 'vitest';
-import config from '../contrail.config.js';
+import config, { EXCLUDED_DIDS } from '../contrail.config.js';
 
 // Accounts the index has no identity for are looked up as the pages do.
 const lookups = vi.hoisted(() => ({ resolved: new Map<string, string>(), calls: [] as string[] }));
@@ -14,13 +14,15 @@ vi.mock('./repo.js', async (original) => ({
 		return { did, handle, pds: 'https://pds.example' };
 	}
 }));
-import { InvalidRequest, listDiscover, listHot, parseParams } from './api.js';
+import { InvalidRequest, MAX_LOOKUPS, listDiscover, listHot, parseParams } from './api.js';
 
 const DOC = 'site.standard.document';
 const PUB = 'site.standard.publication';
 const PROFILE = 'app.bsky.actor.profile';
 const did = (name: string) => `did:plc:${name}`;
 const now = Date.parse('2026-11-17T00:00:00Z') * 1000;
+const cursorOf = (payload: object) =>
+	btoa(JSON.stringify(payload)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 
 function put(actor: string, collection: string, rkey: string, value: Record<string, unknown>) {
 	return createIngestEvent({
@@ -49,6 +51,9 @@ function author(
 			site: `at://${did(name)}/${PUB}/${rkey}`,
 			path: '/post',
 			title: `${name} post`,
+			description: 'About it',
+			textContent: 'The whole post',
+			content: { $type: 'pub.leaflet.content', pages: [] },
 			publishedAt: `2026-11-${options.day ?? 15}T00:00:00Z`,
 			...options.doc
 		})
@@ -152,6 +157,86 @@ describe('public API filters', () => {
 		).toBeNull();
 	});
 
+	it('lists posts without their text', async () => {
+		const { db, contrail } = await setup();
+		for (const list of [listDiscover, listHot]) {
+			const { records } = await list(db, contrail, params('hydratePublication=true'));
+			for (const record of records) {
+				expect(record.value).not.toHaveProperty('content');
+				expect(record.value).not.toHaveProperty('textContent');
+				expect(record.value).toMatchObject({ title: expect.any(String), description: 'About it' });
+			}
+		}
+		expect((await listDiscover(db, contrail, params())).records.length).toBeGreaterThan(0);
+	});
+
+	it('leaves out accounts excluded from the index, even with rows stored before', async () => {
+		const { db, contrail } = await setup();
+		const excluded = EXCLUDED_DIDS[0];
+		// As if stored before the account was excluded: written directly, past ingestion.
+		const site = `at://${excluded}/${PUB}/blog`;
+		await db
+			.prepare(
+				`INSERT INTO records_publication (uri, did, rkey, cid, record, time_us, indexed_at)
+				VALUES (?, ?, 'blog', 'c1', ?, ?, ?)`
+			)
+			.bind(
+				site,
+				excluded,
+				JSON.stringify({ $type: PUB, name: 'x', url: 'https://x.example' }),
+				now,
+				now
+			)
+			.run();
+		await db
+			.prepare(
+				`INSERT INTO records_document (uri, did, rkey, cid, record, time_us, indexed_at)
+				VALUES (?, ?, 'post', 'c2', ?, ?, ?)`
+			)
+			.bind(
+				`at://${excluded}/${DOC}/post`,
+				excluded,
+				JSON.stringify({ $type: DOC, site, title: 'x', publishedAt: '2026-11-16T12:00:00Z' }),
+				now,
+				now
+			)
+			.run();
+		await db
+			.prepare('INSERT INTO identities (did, handle, pds, resolved_at) VALUES (?, ?, ?, 0)')
+			.bind(excluded, 'x.example', 'https://pds.example')
+			.run();
+		const { records } = await listDiscover(db, contrail, params());
+		expect(records.map((r) => r.did)).not.toContain(excluded);
+	});
+
+	it('looks up at most MAX_LOOKUPS unknown authors, and ends the page before the next', async () => {
+		const { db, contrail } = await setup();
+		const events = [];
+		for (let i = 0; i < MAX_LOOKUPS + 5; i++) {
+			const name = `new${String(i).padStart(2, '0')}`;
+			lookups.resolved.set(did(name), `${name}.example`);
+			// Newer than everything else, newest first by number.
+			events.push(
+				...author(name, {
+					day: 16,
+					doc: { publishedAt: `2026-11-16T12:${String(59 - i).padStart(2, '0')}:00Z` }
+				})
+			);
+		}
+		await ingestRecords(db, events, contrail.config);
+		lookups.calls.length = 0;
+		const first = await listDiscover(db, contrail, params('limit=50'));
+		expect(lookups.calls).toHaveLength(MAX_LOOKUPS);
+		expect(first.records).toHaveLength(MAX_LOOKUPS);
+		expect(first.cursor).toBeTruthy();
+		lookups.calls.length = 0;
+		const next = await listDiscover(db, contrail, params(`limit=50&cursor=${first.cursor}`));
+		expect(names(next.records).slice(0, 5)).toEqual(['new20', 'new21', 'new22', 'new23', 'new24']);
+		expect(new Set([...first.records, ...next.records].map((r) => r.uri)).size).toBe(
+			first.records.length + next.records.length
+		);
+	});
+
 	it('hydrates the publication and the profiles of shown authors only', async () => {
 		const { db, contrail } = await setup();
 		const result = await listDiscover(
@@ -210,6 +295,16 @@ describe('public API cursors', () => {
 				InvalidRequest
 			);
 		}
+		// Well formed, but outside the index: before its oldest post, or in the future.
+		const u = `at://${did('normal')}/${DOC}/post`;
+		for (const t of [0, 1, now - 30 * 86_400_000_000, Date.now() * 1000 + 3_600_000_000]) {
+			await expect(
+				listDiscover(db, contrail, params(`cursor=${cursorOf({ t, u, k: 'time' })}`))
+			).rejects.toThrow(InvalidRequest);
+		}
+		await expect(
+			listDiscover(db, contrail, params(`cursor=${cursorOf({ t: now, u, k: 'time' })}`))
+		).resolves.toBeTruthy();
 		await expect(listHot(db, contrail, params('cursor=-1'))).rejects.toThrow(InvalidRequest);
 		await expect(listHot(db, contrail, params('cursor=12345'))).rejects.toThrow(InvalidRequest);
 	});

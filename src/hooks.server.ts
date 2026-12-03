@@ -1,10 +1,13 @@
 import { getAuth } from '#lib/atproto/index.js';
 import { READ_HERE_COOKIE } from '#lib/inline.js';
 import { SITE_URL } from '#lib/site.js';
+import { API_METHODS } from '#lib/server/api-methods.js';
 import type { AtprotoAuth } from '@svelte-atproto/oauth/server';
 
 const PRIVATE_PATH =
 	/^\/(?:settings(?:\/|$)|write(?:\/|$)|publication\/new(?:\/|$)|api\/|oauth\/)|\/edit(?:\/|$)/;
+
+const API_PATHS = new Set(API_METHODS.map((method) => `/xrpc/${method}`));
 
 /** Where the site used to be. Its pages (not its static files) answer with the new address. */
 const FORMER_HOSTS = new Set(['dev.atmo.blog']);
@@ -27,8 +30,9 @@ export const handle: AtprotoAuth['handle'] = async (input) => {
 			headers: { location: `${SITE_URL}${url.pathname}${url.search}`, 'cache-control': 'no-store' }
 		});
 	}
-	// The public API is the same for everyone: it neither reads nor refreshes a session.
-	const isApi = url.pathname.startsWith('/xrpc/');
+	// The public API is the same for everyone: it neither reads nor refreshes a session. Only
+	// its methods, by name: nothing else under /xrpc/ skips sign-in.
+	const isApi = API_PATHS.has(url.pathname);
 	if (isApi) Object.assign(input.event.locals, { session: null, client: null, did: null });
 	const response = isApi ? await input.resolve(input.event) : await getAuth().handle(input);
 	const headers = new Headers(response.headers);
