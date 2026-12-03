@@ -68,6 +68,14 @@ describe('linking an existing Bluesky post', () => {
 		expect(await reason(ownPost(input, alice, { actorOf, source: found }))).toBe('not-found');
 	});
 
+	it('refuses a reply: comments hang below the start of a thread', async () => {
+		const source = async () => ({
+			value: { text: 'Hi', reply: { root: {}, parent: {} } },
+			cid: 'c'
+		});
+		expect(await reason(ownPost(uri, alice, { source }))).toBe('reply');
+	});
+
 	it('passes on an account server that does not answer', async () => {
 		const down = new Error('502');
 		const source = async () => {

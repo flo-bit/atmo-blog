@@ -24,7 +24,7 @@ import { getIndexed } from '#lib/server/contrail/records.js';
 import { ownCopy } from '#lib/server/own.js';
 import { getAnyPublication, listLinks, loadActor } from '#lib/server/repo.js';
 import { onlyAt } from '#lib/server/address.js';
-import { RECOMMEND, imageUrl, postPath } from '#lib/site.js';
+import { RECOMMEND, SITE_URL, imageUrl, postPath } from '#lib/site.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders, fetch, url }) => {
@@ -142,8 +142,9 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 			// Only images the record holds are loaded from the author's account.
 			images,
 			sizes,
-			ogImage: labelGated ? undefined : `${url.origin}${path}/og.png`,
-			canonical: `${url.origin}${path}`
+			// From the site's one origin, so that the strings are exact wherever this runs.
+			ogImage: labelGated ? undefined : `${SITE_URL}${path}/og.png`,
+			canonical: `${SITE_URL}${path}`
 		};
 	}
 

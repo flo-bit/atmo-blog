@@ -505,6 +505,9 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 		).catch(() => 'failed' as const);
 		if (saved === 'saved') return { uri };
 		current = await read().catch(() => undefined);
+		// Another post was connected in the meantime (linked from another tab): that choice stays.
+		const other = current?.article.bskyPost;
+		if (other && other !== uri) return { uri: other };
 	}
 	error(502, 'Posted on Bluesky, but the comments could not be connected to this post.');
 });

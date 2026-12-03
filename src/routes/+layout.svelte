@@ -95,7 +95,11 @@
 						label: 'Your blog',
 						icon: BookOpen,
 						href: own,
-						active: path === own || path.startsWith(`${own}/`)
+						// A post's address names the account by its DID.
+						active:
+							path === own ||
+							path.startsWith(`${own}/`) ||
+							path.startsWith(`${profilePath(viewer!.did)}/`)
 					},
 					{ label: 'Settings', icon: Settings, href: '/settings', active: path === '/settings' }
 				]

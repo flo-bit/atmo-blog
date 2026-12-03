@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { publicationPath } from '@atmo-dev/kit/articles-data';
+import { documentUri, publicationPath } from '@atmo-dev/kit/articles-data';
 import { evaluateModeration } from '#lib/moderation.js';
 import { buildPublicationRss } from '#lib/server/feeds.js';
 import { getAnyPublication, loadActor, loadProfile, publicationPosts } from '#lib/server/repo.js';
@@ -37,7 +37,9 @@ export const GET: RequestHandler = async ({ params, url }) => {
 				return {
 					title: post.title,
 					link,
-					guid: link,
+					// The record's own name: it stays when an address or a handle changes.
+					guid: documentUri(actor.did, post.rkey),
+					isPermaLink: false,
 					publishedAt: post.publishedAt,
 					description: post.description,
 					author

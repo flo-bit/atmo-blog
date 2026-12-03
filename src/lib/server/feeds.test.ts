@@ -31,7 +31,30 @@ describe('RSS and sitemap XML builders', () => {
 		expect(xml).toContain('rel="self" type="application/rss+xml"');
 		expect(xml).toContain('<title>Post #1 &amp; more</title>');
 		expect(xml).toContain('<pubDate>Fri, 20 Nov 2026 12:00:00 GMT</pubDate>');
+		expect(xml).toContain(
+			'<guid isPermaLink="true">https://atmo.blog/profile/did:plc:alice/publication/blog/article/1</guid>'
+		);
 		expect(xml).toContain('<lastBuildDate>Fri, 20 Nov 2026 12:00:00 GMT</lastBuildDate>');
+	});
+
+	it('marks a guid that is not an address', () => {
+		const xml = buildPublicationRss({
+			title: 'Notes',
+			link: 'https://atmo.blog/x',
+			feedUrl: 'https://atmo.blog/x/rss.xml',
+			items: [
+				{
+					title: 'Post',
+					link: 'https://atmo.blog/profile/did:plc:alice/publication/blog/article/1',
+					guid: 'at://did:plc:alice/site.standard.document/1',
+					isPermaLink: false,
+					publishedAt: '2026-11-20T12:00:00.000Z'
+				}
+			]
+		});
+		expect(xml).toContain(
+			'<guid isPermaLink="false">at://did:plc:alice/site.standard.document/1</guid>'
+		);
 	});
 
 	it('builds a sitemap skipping invalid lastmod timestamps', () => {

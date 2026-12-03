@@ -119,6 +119,13 @@ DID. A request with a handle, with another publication's key, or for the former 
 included, with `/edit` and `/og.png` kept; the former address is 404 once the post is gone.
 Publication and profile pages keep handles in their addresses.
 
+Until 3 December 2026 it was the other way round: the address below the publication answered
+with a 308 to the short one, without an expiry, and browsers keep that for good. Sent straight
+back, such a browser would go round in a circle. So the former address redirects to the post's
+address with `?moved=1`, which no browser has an answer kept for, and the page removes the mark
+from the address bar once it is shown (`MOVED` in `src/lib/site.ts`). The canonical link and
+`og:url` never carry it. `/edit` and `/og.png` never redirected the other way and get no mark.
+
 ## Discover
 
 Posts from the last 30 days that somebody other than their author recommends
@@ -282,7 +289,7 @@ when announcing a post.
   browser from Bluesky's public API, respecting moderation warnings and logged-out
   restrictions). Posts without `bskyPostRef` have no comments section or comment button.
 - Instead, the author can **use an existing post**: they paste its link or at-URI, and the
-  server checks that it is a post of their own that exists, then stores it with its CID as
+  server checks that it is a post of their own that exists and is not a reply, then stores it with its CID as
   `bskyPostRef` (`linkBlueskyPost`). Somebody else's post is refused. Above the comments the
   author can change the post or remove it; that only changes `bskyPostRef`, never the Bluesky
   post.

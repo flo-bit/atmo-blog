@@ -27,6 +27,8 @@ export type RssItem = {
 	title: string;
 	link: string;
 	guid: string;
+	/** Whether the guid is the item's address. Not for an identifier that only names it. */
+	isPermaLink?: boolean;
 	publishedAt: string;
 	description?: string;
 	author?: string;
@@ -61,7 +63,9 @@ export function buildPublicationRss(input: {
 		lines.push('  <item>');
 		lines.push(`    <title>${escapeXml(item.title)}</title>`);
 		lines.push(`    <link>${escapeXml(item.link)}</link>`);
-		lines.push(`    <guid isPermaLink="true">${escapeXml(item.guid)}</guid>`);
+		lines.push(
+			`    <guid isPermaLink="${item.isPermaLink === false ? 'false' : 'true'}">${escapeXml(item.guid)}</guid>`
+		);
 		if (Number.isFinite(ms)) lines.push(`    <pubDate>${new Date(ms).toUTCString()}</pubDate>`);
 		if (item.description)
 			lines.push(`    <description>${escapeXml(item.description)}</description>`);
