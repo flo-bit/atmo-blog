@@ -36,7 +36,7 @@
 	},
 	// The public API (/xrpc): requests per client address a minute, counted per Cloudflare location.
 	"ratelimits": [
-		{ "name": "API_LIMIT", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }
+		{ "name": "API_LIMIT", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }
 	],
 	"r2_buckets": [{ "binding": "OG_IMAGES", "bucket_name": "atmo-blog-og-images" }],
 	"triggers": { "crons": ["*/1 * * * *"] },

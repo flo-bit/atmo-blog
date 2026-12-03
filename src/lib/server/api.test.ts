@@ -14,7 +14,15 @@ vi.mock('./repo.js', async (original) => ({
 		return { did, handle, pds: 'https://pds.example' };
 	}
 }));
-import { InvalidRequest, MAX_LOOKUPS, listDiscover, listHot, parseParams } from './api.js';
+import {
+	InvalidRequest,
+	MAX_DESCRIPTION,
+	MAX_LOOKUPS,
+	listDiscover,
+	listHot,
+	listedValue,
+	parseParams
+} from './api.js';
 
 const DOC = 'site.standard.document';
 const PUB = 'site.standard.publication';
@@ -168,6 +176,29 @@ describe('public API filters', () => {
 			}
 		}
 		expect((await listDiscover(db, contrail, params())).records.length).toBeGreaterThan(0);
+	});
+
+	it('keeps only the fields a listing needs, with a bounded description', () => {
+		const value = listedValue({
+			$type: DOC,
+			site: 'at://x',
+			path: '/p',
+			title: 'T',
+			description: 'é'.repeat(MAX_DESCRIPTION + 50),
+			publishedAt: '2026-11-16T00:00:00Z',
+			tags: ['a'],
+			content: { text: 'body' },
+			textContent: 'body',
+			text: 'body',
+			translations: { de: { markdown: 'body' } },
+			links: ['https://x.example'],
+			blobs: []
+		}) as Record<string, unknown>;
+		expect(Object.keys(value).sort()).toEqual(
+			['$type', 'description', 'path', 'publishedAt', 'site', 'tags', 'title'].sort()
+		);
+		expect(JSON.stringify(value)).not.toContain('body');
+		expect(Array.from(value.description as string)).toHaveLength(MAX_DESCRIPTION);
 	});
 
 	it('leaves out accounts excluded from the index, even with rows stored before', async () => {

@@ -143,11 +143,33 @@ type Formatted = {
 	[key: string]: unknown;
 };
 
-/** A listing: the post's text is left out, and read from the author's own server. */
-function withoutBody(value: unknown) {
+/** What a listing carries of a post: never its text, which is read from the author's server. */
+const LISTED_FIELDS = [
+	'$type',
+	'site',
+	'path',
+	'title',
+	'description',
+	'publishedAt',
+	'updatedAt',
+	'tags',
+	'coverImage',
+	'bskyPostRef',
+	'contributors',
+	'labels'
+] as const;
+export const MAX_DESCRIPTION = 1000;
+
+export function listedValue(value: unknown) {
 	if (!value || typeof value !== 'object') return value;
-	const { content: _content, textContent: _text, ...rest } = value as Record<string, unknown>;
-	return rest;
+	const record = value as Record<string, unknown>;
+	const listed: Record<string, unknown> = {};
+	for (const field of LISTED_FIELDS) if (field in record) listed[field] = record[field];
+	if (typeof listed.description === 'string' && listed.description.length > MAX_DESCRIPTION) {
+		// Whole code points, so that a pair is never split.
+		listed.description = Array.from(listed.description).slice(0, MAX_DESCRIPTION).join('');
+	}
+	return listed;
 }
 
 /** As Contrail formats a record. */
@@ -317,7 +339,7 @@ async function present(
 		const labels = [extractSelfLabels(value), extractSelfLabels(publication.value), author.labels];
 		if (shouldExcludeFromPublicFeeds(...labels)) continue;
 		if (author.labels.includes(NO_UNAUTHENTICATED)) continue;
-		const record = format({ ...row, collection }, withoutBody(value));
+		const record = format({ ...row, collection }, listedValue(value));
 		const recommends = row.counts?.['recommend'];
 		if (recommends) record.recommendsCount = recommends;
 		if (params.hydratePublication) record.publication = publication;

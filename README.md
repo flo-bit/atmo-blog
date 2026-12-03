@@ -157,17 +157,19 @@ Two public read methods for listing posts, for any app and any origin
 Parameters, nothing else (anything unknown, repeated or invalid is a 400):
 
 - `limit`: 1–50, default 25.
-- `cursor`: from the previous page. A page may hold fewer than `limit` posts, even none; it is
-  the last page only when `cursor` is absent. `listHot`'s cursor is a position in the ranking:
+- `cursor`: from the previous page. A page may hold fewer than `limit` posts, even none while
+  `cursor` is present; it is the last page only when `cursor` is absent. `listHot`'s cursor is a position in the ranking:
   when the ranking is refreshed, a client paging through it may see a post twice or miss one.
 - `hydratePublication=true`: the post's publication record as `publication`.
 - `profiles=true`: `profiles`, with each shown author's `did`, `handle` and, when indexed, their
   `app.bsky.actor.profile` (`uri`, `cid`, `value`).
 
 Each record is Contrail's: `uri`, `cid`, `did`, `collection`, `rkey`, `time_us`, `value` (the
-`site.standard.document`), and `recommendsCount` and `selfLabels` where there are any. `value`
-leaves out the post's text (`content` and `textContent`): this is a listing, and the text is read
-from the author's own server (`com.atproto.repo.getRecord`). A post's web address is its
+`site.standard.document` as a listing), and `recommendsCount` and `selfLabels` where there are any.
+`value` never carries the post's text: only `$type`, `site`, `path`, `title`, `description` (at
+most 1,000 characters), `publishedAt`, `updatedAt`, `tags`, `coverImage`, `bskyPostRef`,
+`contributors` and `labels`. The text is read from the author's own server
+(`com.atproto.repo.getRecord`). A post's web address is its
 publication's `url` followed by the document's `path`; build links that way. Lexicons:
 [`listDiscover`](lexicons/custom/blog/atmo/index/document/listDiscover.json),
 [`listHot`](lexicons/custom/blog/atmo/index/document/listHot.json).
@@ -185,7 +187,7 @@ shown to logged-out readers (`!no-unauthenticated`). Other index methods (`listR
 
 Limits and cost:
 
-- 60 requests a minute per client address (`API_LIMIT` in `wrangler.jsonc`, counted per
+- 60 requests a minute per client address, IPv6 by its /64 (`API_LIMIT` in `wrangler.jsonc`, counted per
   Cloudflare location), then 429 with `Retry-After`.
 - Responses are the same for everyone (no cookies are read) and kept in Cloudflare's cache for
   the time above, by their parameters. `listHot` never works out the ranking: it reads what

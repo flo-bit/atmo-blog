@@ -8,6 +8,7 @@ import {
 	type ApiMethod
 } from '#lib/server/api.js';
 import { index } from '#lib/server/contrail/runtime.js';
+import { limitKey } from '#lib/server/limit-key.js';
 import { env } from 'cloudflare:workers';
 import type { RequestHandler } from './$types';
 
@@ -62,7 +63,7 @@ async function limited(address: string) {
 	const limiter = (env as Partial<Cloudflare.Env>).API_LIMIT;
 	if (!limiter) return false;
 	try {
-		return !(await limiter.limit({ key: address })).success;
+		return !(await limiter.limit({ key: limitKey(address) })).success;
 	} catch {
 		// A limiter that fails does not take the API down.
 		return false;

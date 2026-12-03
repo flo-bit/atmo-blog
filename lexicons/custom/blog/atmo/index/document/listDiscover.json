@@ -4,7 +4,7 @@
 	"defs": {
 		"main": {
 			"type": "query",
-			"description": "Newest posts first, as on atmo.blog's Discover page: posts in a publication of their own account, without bridged or hidden accounts, publications that opted out of Discover, Blento publications, or posts with moderation labels. A page can hold fewer than `limit` records; follow `cursor` until it is absent.",
+			"description": "Newest posts first, as on atmo.blog's Discover page: posts in a publication of their own account, without bridged or hidden accounts, publications that opted out of Discover, Blento publications, or posts with moderation labels. `value` is a listing without the post's text: only $type, site, path, title, description (at most 1,000 characters), publishedAt, updatedAt, tags, coverImage, bskyPostRef, contributors and labels; read the text from the author's own server. A page can hold fewer than `limit` records, even none, while `cursor` is present: follow `cursor` until it is absent.",
 			"parameters": {
 				"type": "params",
 				"properties": {

@@ -4,7 +4,7 @@
 	"defs": {
 		"main": {
 			"type": "query",
-			"description": "Popular posts, as ranked on atmo.blog's Discover page: posts from the last 30 days that people other than their author recommend, by recommendations fading with age. The ranking is refreshed hourly. Same filters and record shape as listDiscover; `cursor` is a position in the ranking.",
+			"description": "Popular posts, as ranked on atmo.blog's Discover page: posts from the last 30 days that people other than their author recommend, by recommendations fading with age. The ranking is refreshed hourly. Same filters and record shape as listDiscover; `cursor` is a position in the ranking. `value` is a listing without the post's text: only $type, site, path, title, description (at most 1,000 characters), publishedAt, updatedAt, tags, coverImage, bskyPostRef, contributors and labels; read the text from the author's own server. A page can hold fewer than `limit` records, even none, while `cursor` is present: follow `cursor` until it is absent.",
 			"parameters": {
 				"type": "params",
 				"properties": {
