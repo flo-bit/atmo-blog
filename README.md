@@ -281,6 +281,11 @@ when announcing a post.
   document's `bskyPostRef`, and its replies are shown as the post's comments (read in the
   browser from Bluesky's public API, respecting moderation warnings and logged-out
   restrictions). Posts without `bskyPostRef` have no comments section or comment button.
+- Instead, the author can **use an existing post**: they paste its link or at-URI, and the
+  server checks that it is a post of their own that exists, then stores it with its CID as
+  `bskyPostRef` (`linkBlueskyPost`). Somebody else's post is refused. Above the comments the
+  author can change the post or remove it; that only changes `bskyPostRef`, never the Bluesky
+  post.
 - Link cards posted from here (announcing and sharing) carry `associatedRefs`: strongRefs of
   the document and its publication with the CIDs their account has at that moment, which is
   what makes Bluesky show an article card (`src/lib/server/refs.ts`). They are written only

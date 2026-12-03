@@ -29,6 +29,7 @@ import { getAuth } from './atproto/index.js';
 import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
 import { chooseThumb, thumbSources } from './server/thumb.js';
+import { LinkPostError, ownPost } from './server/link-post.js';
 import { postGone } from './server/own.js';
 import { recordRefs, verifiedRefs } from './server/refs.js';
 import { tileCard } from './server/tiles.js';
@@ -507,6 +508,41 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 	}
 	error(502, 'Posted on Bluesky, but the comments could not be connected to this post.');
 });
+
+/**
+ * Connects the comments to a Bluesky post the author already made, named by its link or at-URI:
+ * it is noted in the document as `bskyPostRef`, in place of any other. Without `post` the note
+ * is removed. The Bluesky post itself is never written to or deleted.
+ */
+export const linkBlueskyPost = command(
+	v.object({ rkey, post: v.optional(v.pipe(v.string(), v.maxLength(1000))) }),
+	async (input) => {
+		const { did, actor } = await viewer();
+		let ref: { uri: string; cid: string } | undefined;
+		if (input.post !== undefined) {
+			try {
+				ref = await ownPost(input.post, actor);
+			} catch (cause) {
+				if (cause instanceof LinkPostError)
+					error(cause.reason === 'not-found' ? 404 : 400, cause.message);
+				throw cause;
+			}
+		}
+		// As the document is by then, so that an edit made in the meantime stays.
+		for (let attempt = 0; attempt < 3; attempt++) {
+			const source = await getSource(actor, DOCUMENT, input.rkey);
+			// Only posts written here: others are not this app's to write to.
+			if (!source || !parseArticle(did, input.rkey, source.value)) error(404, 'Post not found');
+			const next = { ...(source.value as Record<string, unknown>) };
+			if (ref) next.bskyPostRef = ref;
+			else delete next.bskyPostRef;
+			const saved = await write(DOCUMENT, input.rkey, next, source.cid);
+			if (saved === 'saved') return { uri: ref?.uri };
+			if (saved !== 'changed') break;
+		}
+		error(502, 'Saving failed');
+	}
+);
 
 /**
  * A Bluesky post by the viewer: sharing a blog post as a link card, or replying to the post

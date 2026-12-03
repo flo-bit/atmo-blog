@@ -6,6 +6,7 @@
 	import { Share } from '@sketchyicons/svelte';
 	import { deleteArticle } from '#lib/blog.remote.js';
 	import Comments from '#lib/components/Comments.svelte';
+	import LinkBlueskyPost from '#lib/components/LinkBlueskyPost.svelte';
 	import MathStyles from '#lib/components/MathStyles.svelte';
 	import RecommendButton from '#lib/components/RecommendButton.svelte';
 	import ReportModal from '#lib/components/ReportModal.svelte';
@@ -205,6 +206,7 @@
 				<Button variant="ghost" onclick={() => announce(profile.did, article)}>
 					Post on Bluesky to enable comments
 				</Button>
+				{#key article.rkey}<LinkBlueskyPost rkey={article.rkey} />{/key}
 			{/if}
 			{#if !data.owner}
 				<Button
@@ -219,6 +221,13 @@
 		{#if article.bskyPost && !gone}
 			<section aria-labelledby="comments-heading" class="mt-14">
 				<h2 id="comments-heading" class="mb-4 text-xl font-semibold tracking-tight">Comments</h2>
+				{#if data.owner && !external}
+					<div class="-mt-2 mb-4 flex flex-wrap items-center gap-2">
+						{#key article.rkey}
+							<LinkBlueskyPost rkey={article.rkey} linked={article.bskyPost} />
+						{/key}
+					</div>
+				{/if}
 				<Comments
 					postUri={article.bskyPost}
 					oncomment={canComment(article) ? () => comment(article, author) : undefined}
