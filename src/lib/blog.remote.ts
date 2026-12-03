@@ -30,6 +30,7 @@ import { INLINE, READ_HERE_COOKIE } from './inline.js';
 import { notify } from './server/contrail/runtime.js';
 import { chooseThumb, thumbSources } from './server/thumb.js';
 import { postGone } from './server/own.js';
+import { recordRefs, verifiedRefs } from './server/refs.js';
 import { tileCard } from './server/tiles.js';
 import { inlineFor, listed } from './server/publication.js';
 import {
@@ -475,7 +476,10 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 			cover: isImageBlob(existing.coverImage) ? existing.coverImage : undefined
 		})
 	);
+	// The post's one address, and the records behind it: with both, Bluesky shows it as an
+	// article. The document's CID is the one before this announcement is noted in it.
 	const address = `${SITE_URL}${postPath(did, article)}`;
+	const associatedRefs = await recordRefs(actor, article, address);
 	const { uri, cid } = await createPost(input, {
 		embed: {
 			$type: 'app.bsky.embed.external',
@@ -483,7 +487,8 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 				uri: address,
 				title: article.title,
 				description: article.description ?? '',
-				...(thumb ? { thumb } : {})
+				...(thumb ? { thumb } : {}),
+				...(associatedRefs ? { associatedRefs } : {})
 			}
 		}
 	});
@@ -545,13 +550,18 @@ export const postToBluesky = command(
 				})
 			);
 			const address = shared.url ?? `${SITE_URL}${postPath(author.did, shared)}`;
+			// A post made elsewhere gets them only where Bluesky finds its records back that address.
+			const associatedRefs = shared.url
+				? await verifiedRefs(author, shared, address)
+				: await recordRefs(author, shared, address);
 			embed = {
 				$type: 'app.bsky.embed.external',
 				external: {
 					uri: address,
 					title: shared.title,
 					description: shared.description ?? '',
-					...(thumb ? { thumb } : {})
+					...(thumb ? { thumb } : {}),
+					...(associatedRefs ? { associatedRefs } : {})
 				}
 			};
 		}

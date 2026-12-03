@@ -281,6 +281,12 @@ when announcing a post.
   document's `bskyPostRef`, and its replies are shown as the post's comments (read in the
   browser from Bluesky's public API, respecting moderation warnings and logged-out
   restrictions). Posts without `bskyPostRef` have no comments section or comment button.
+- Link cards posted from here (announcing and sharing) carry `associatedRefs`: strongRefs of
+  the document and its publication with the CIDs their account has at that moment, which is
+  what makes Bluesky show an article card (`src/lib/server/refs.ts`). They are written only
+  when the card's address is the publication's `url` + the document's `path`. For a post made
+  elsewhere, Bluesky's `app.bsky.embed.getEmbedExternalView` is asked and its verified refs
+  are used, or none.
 - Post actions sit below each post: **Recommend**, **Comment** (when there is a `bskyPostRef`),
   and **Share on Bluesky**. With posting permission, Comment and Share open the kit's post
   composer here, as a reply or with the post as a link card (no text is filled in). Otherwise Comment opens the announcement
