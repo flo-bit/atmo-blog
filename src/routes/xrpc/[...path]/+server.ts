@@ -21,11 +21,16 @@ const CORS = {
 	'access-control-max-age': '86400'
 };
 
-/** Seconds a page may be served from a cache. The ranking itself changes hourly. */
+/**
+ * Seconds the edge keeps a page (`s-maxage`). Browsers keep it for `BROWSER_TTL` only, so that a
+ * takedown leaves them soon and the edge holds the list.
+ */
 const TTL: Record<ApiMethod, number> = {
 	'blog.atmo.index.document.listDiscover': 60,
 	'blog.atmo.index.document.listHot': 300
 };
+
+const BROWSER_TTL = 30;
 
 const isMethod = (path: string): path is ApiMethod =>
 	(API_METHODS as readonly string[]).includes(path);
@@ -99,13 +104,19 @@ export const GET: RequestHandler = async ({ params, url, getClientAddress }) => 
 	}
 
 	const ttl = TTL[method];
-	const cacheControl = `public, max-age=${ttl}, s-maxage=${ttl}`;
+	const cacheControl = `public, max-age=${Math.min(ttl, BROWSER_TTL)}, s-maxage=${ttl}`;
 	// A Worker's own answers do not pass through Cloudflare's cache: it is used here instead,
 	// under the parameters in one order, so that repeats do not reach the database.
 	const cache = edgeCache();
 	const key = new Request(`https://api-cache.internal/${cacheKey(method, parsed)}`);
 	const hit = await cache?.match(key).catch(() => undefined);
-	if (hit) return new Response(hit.body, { status: hit.status, headers: hit.headers });
+	if (hit) {
+		// Cloudflare rewrites a stored entry's Cache-Control (the zone's browser TTL): the answer
+		// carries the headers it was given, not the stored ones.
+		const headers = new Headers(hit.headers);
+		headers.set('cache-control', cacheControl);
+		return new Response(hit.body, { status: hit.status, headers });
+	}
 
 	let response: Response;
 	try {
@@ -118,7 +129,13 @@ export const GET: RequestHandler = async ({ params, url, getClientAddress }) => 
 		console.error('[api] Failed', method, cause);
 		return json({ error: 'InternalServerError', message: 'Try again later' }, 500, 'no-store');
 	}
-	await cache?.put(key, response.clone()).catch(() => {});
+	// Stored with its own lifetime; what clients get is set on the way out (above).
+	if (cache) {
+		const stored = response.clone();
+		const headers = new Headers(stored.headers);
+		headers.set('cache-control', `public, max-age=${ttl}`);
+		await cache.put(key, new Response(stored.body, { status: 200, headers })).catch(() => {});
+	}
 	return response;
 };
 

@@ -190,7 +190,7 @@ Limits and cost:
 - 60 requests a minute per client address, IPv6 by its /64 (`API_LIMIT` in `wrangler.jsonc`, counted per
   Cloudflare location), then 429 with `Retry-After`.
 - Responses are the same for everyone (no cookies are read) and kept in Cloudflare's cache for
-  the time above, by their parameters. `listHot` never works out the ranking: it reads what
+  the time above, by their parameters; browsers keep them for 30 seconds. `listHot` never works out the ranking: it reads what
   scheduled ingestion stored.
 - A page reads in rounds of three index queries, at most three rounds (two with a cursor). An
   author the index has no identity for is looked up as the pages do, cached, at most 20 a request;

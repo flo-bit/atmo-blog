@@ -45,7 +45,7 @@ describe('/xrpc', () => {
 		const res = await get('blog.atmo.index.document.listDiscover', '?limit=10');
 		expect(res.status).toBe(200);
 		expect(res.headers.get('access-control-allow-origin')).toBe('*');
-		expect(res.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=60');
+		expect(res.headers.get('cache-control')).toBe('public, max-age=30, s-maxage=60');
 		expect(res.headers.get('content-type')).toBe('application/json');
 		expect(res.headers.get('x-robots-tag')).toBe('noindex');
 		expect(await res.json()).toEqual({ records: [], cursor: 'next' });
@@ -54,7 +54,7 @@ describe('/xrpc', () => {
 	it('answers listHot with a longer cache', async () => {
 		const res = await get('blog.atmo.index.document.listHot');
 		expect(res.status).toBe(200);
-		expect(res.headers.get('cache-control')).toBe('public, max-age=300, s-maxage=300');
+		expect(res.headers.get('cache-control')).toBe('public, max-age=30, s-maxage=300');
 	});
 
 	it('refuses bad parameters without reading the index', async () => {
@@ -124,7 +124,15 @@ describe('/xrpc', () => {
 		const store = new Map<string, Response>();
 		vi.stubGlobal('caches', {
 			default: {
-				match: async (key: Request) => store.get(key.url)?.clone(),
+				// As Cloudflare does: a hit comes back with the zone's browser TTL.
+				match: async (key: Request) => {
+					const stored = store.get(key.url)?.clone();
+					if (!stored) return undefined;
+					const headers = new Headers(stored.headers);
+					headers.set('cache-control', 'public, max-age=14400, s-maxage=60');
+					headers.set('cf-cache-status', 'HIT');
+					return new Response(stored.body, { status: stored.status, headers });
+				},
 				put: async (key: Request, res: Response) => void store.set(key.url, res)
 			}
 		});
@@ -135,10 +143,20 @@ describe('/xrpc', () => {
 			expect(state.calls).toBe(1);
 			expect(res.status).toBe(200);
 			expect(res.headers.get('access-control-allow-origin')).toBe('*');
+			expect(res.headers.get('cf-cache-status')).toBe('HIT');
+			expect(res.headers.get('cache-control')).toBe('public, max-age=30, s-maxage=60');
+			const hot = 'blog.atmo.index.document.listHot';
+			await get(hot);
+			expect((await get(hot)).headers.get('cache-control')).toBe(
+				'public, max-age=30, s-maxage=300'
+			);
 			await get(path, '?limit=11&profiles=true');
-			expect(state.calls).toBe(2);
+			expect(state.calls).toBe(3);
+			expect(store.get([...store.keys()][0])!.headers.get('cache-control')).toBe(
+				'public, max-age=60'
+			);
 			// Errors are not stored.
-			expect([...store.keys()]).toHaveLength(2);
+			expect([...store.keys()]).toHaveLength(3);
 		} finally {
 			vi.unstubAllGlobals();
 		}
