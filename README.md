@@ -274,7 +274,8 @@ Pasting a whole Markdown file works: front matter is dropped, and its `title` or
 Code blocks that name a language are highlighted on the server with highlight.js (its common
 languages) when a post is shown, and formulas are rendered there with KaTeX, so reading a post
 loads no highlighting or math code; only article pages carry KaTeX's stylesheet, and its fonts
-load when a formula uses them. The editor shows code and TeX as their source.
+load when a formula uses them. The editor highlights code itself as it is written (Kit's
+lowlight, loaded with the first code block) and shows TeX as its source.
 
 ## Mini-apps
 
