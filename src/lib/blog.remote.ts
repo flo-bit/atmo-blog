@@ -506,8 +506,9 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 		if (saved === 'saved') return { uri };
 		current = await read().catch(() => undefined);
 		// Another post was connected in the meantime (linked from another tab): that choice stays.
+		// Not the one this started from: that is the deleted announcement being replaced.
 		const other = current?.article.bskyPost;
-		if (other && other !== uri) return { uri: other };
+		if (other && other !== uri && other !== found.article.bskyPost) return { uri: other };
 	}
 	error(502, 'Posted on Bluesky, but the comments could not be connected to this post.');
 });
