@@ -6,6 +6,7 @@ import {
 	buildRenderTree,
 	isStructuredBlockFormat,
 	type BlockNode,
+	type RichText,
 	type StandardSiteDocument
 } from '@standard-reader/renderer-core';
 import { articleCodeKey } from '@atmo-dev/kit/articles-data';
@@ -64,6 +65,8 @@ export type ExternalBody = {
 	unsized: string[];
 	/** The first image, when it is among the first few blocks: it is seen first. */
 	lead?: string;
+	/** Its text as read, without images or embeds: to tell whether the description repeats it. */
+	text: string;
 };
 
 type ImageLike = { src: string; source?: { aspectRatio?: unknown } };
@@ -130,6 +133,7 @@ export function externalBody(
 		}
 	};
 	walk(tree.children, 0);
+	const text = blocksText(tree.children, 0);
 	let lead: string | undefined;
 	for (const node of tree.children.slice(0, 3)) {
 		lead =
@@ -140,5 +144,27 @@ export function externalBody(
 					: undefined;
 		if (lead) break;
 	}
-	return shown ? { document, incomplete: missing > 0, math, code, sizes, unsized, lead } : null;
+	return shown
+		? { document, incomplete: missing > 0, math, code, sizes, unsized, lead, text }
+		: null;
+}
+
+const runsText = (runs: RichText[]) => runs.map((run) => run.plaintext).join(' ');
+
+/** The words of blocks that are read as text, in order. */
+function blocksText(nodes: BlockNode[], depth: number): string {
+	if (depth > 40) return '';
+	const parts: string[] = [];
+	for (const node of nodes) {
+		if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'callout')
+			parts.push(node.text.plaintext);
+		else if (node.type === 'blockquote') parts.push(runsText(node.paragraphs));
+		else if (node.type === 'bulletList' || node.type === 'orderedList')
+			for (const item of node.items)
+				parts.push(runsText(item.runs), blocksText(item.children, depth + 1));
+		else if (node.type === 'taskList')
+			for (const item of node.items) parts.push(runsText(item.runs));
+		else if (node.type === 'leaflet.pageEmbed') parts.push(blocksText(node.children, depth + 1));
+	}
+	return parts.filter(Boolean).join('\n\n');
 }

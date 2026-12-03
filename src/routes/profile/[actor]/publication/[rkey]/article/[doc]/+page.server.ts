@@ -3,16 +3,18 @@ import { error, redirect } from '@sveltejs/kit';
 import {
 	DOCUMENT_COLLECTION as DOCUMENT,
 	articleSummary,
-	autoDescription,
 	documentPublication,
 	documentUri,
 	parseArticle,
+	lead,
 	parseExternalDocument,
+	plainText,
 	publicationUri,
 	type ArticleSummary
 } from '@atmo-dev/kit/articles-data';
 import { loadLinkEmbedData, type LinkEmbedData } from '@atmo-dev/kit';
 import type { RichTextDocument } from '@atmo-dev/kit/richtext';
+import { repeatsText } from '#lib/description.js';
 import { linkEmbeds } from '#lib/embeds.js';
 import { extractSelfLabels, shouldExcludeFromPublicFeeds } from '#lib/moderation.js';
 import { externalBody, type ExternalBody } from '#lib/server/external.js';
@@ -97,7 +99,8 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 		const measured = await measure([post.cover, ...body.unsized]);
 		page = {
 			article: post,
-			subtitle: post.description,
+			// Not shown when it only repeats the start of the text; meta tags keep it.
+			subtitle: repeatsText(post.description, [body.text]) ? undefined : post.description,
 			// Its own site is where it lives; this page only shows it.
 			atTags: { alternate: [uri], author: [author] },
 			code: body.code,
@@ -126,10 +129,9 @@ export const load: PageServerLoad = async ({ params, locals, cookies, setHeaders
 		page = {
 			article: articleSummary(article),
 			// A description the author wrote, not the opening of the text repeated.
-			subtitle:
-				article.description && article.description !== autoDescription(content)
-					? article.description
-					: undefined,
+			subtitle: repeatsText(article.description, [lead(content), plainText(content)])
+				? undefined
+				: article.description || undefined,
 			atTags: {
 				canonical: [uri],
 				alternate: [publicationUri(actor.did, publication.rkey)],

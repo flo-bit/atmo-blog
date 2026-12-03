@@ -113,4 +113,21 @@ describe('images of posts made elsewhere', () => {
 		// Not among the first blocks: nothing loads ahead.
 		expect(body?.lead).toBeUndefined();
 	});
+
+	it('gives its text as read, to compare the description with', () => {
+		const body = externalBody(
+			{
+				content: {
+					$type: 'blog.pckt.content',
+					items: [
+						{ $type: 'blog.pckt.block.text', plaintext: 'started dingling with this. ' },
+						{ $type: 'blog.pckt.block.text', plaintext: 'pckt.blog is simple and lean.' }
+					]
+				}
+			},
+			did
+		);
+		expect(body?.text).toBe('started dingling with this. \n\npckt.blog is simple and lean.');
+		expect(externalBody(leaflet(text, poll), did)?.text).toBe('Hello');
+	});
 });
