@@ -11,18 +11,32 @@ const ENTITIES: Record<string, string> = {
 	'#39': "'"
 };
 
-/** Lower-case words, without Markdown, HTML or punctuation: what reads the same, compared. */
-export function words(text: string): string[] {
-	return text
+/** Lower-case words, without punctuation: what reads the same, compared. Linear in `text`. */
+const plainWords = (text: string) =>
+	text
 		.normalize('NFKC')
-		.replace(/<[^>]*>/g, ' ')
-		.replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_, name: string) => ENTITIES[name])
-		.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.toLowerCase()
 		.split(/[^\p{L}\p{N}]+/u)
 		.filter(Boolean);
+
+/**
+ * The words of a description, which may carry Markdown or HTML. The patterns cannot span an
+ * opening `<` or `[` that is never closed, so they stay linear on any input.
+ */
+export function words(text: string): string[] {
+	return plainWords(
+		text
+			.replace(/<[^<>]*>/g, ' ')
+			.replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_, name: string) => ENTITIES[name])
+			.replace(/!\[[^[\]]*\]\([^()]*\)/g, ' ')
+			.replace(/\[([^[\]]*)\]\([^()]*\)/g, '$1')
+	);
 }
+
+/** The most of a description that is compared; a longer one is compared as if cut there. */
+const MAX_DESCRIPTION = 5000;
+/** How much of the text is read, at most, for each character of the description. */
+const BODY_PER_CHAR = 10;
 
 const ELLIPSIS = /(?:…|\.{3,})\s*$/;
 /** Fewer opening words than this in common could be a summary that starts the same way. */
@@ -37,28 +51,33 @@ const RUN = 4;
  * HTML, punctuation and case aside. A beginning cut at a length may end in part of a word.
  * A long one may also be the opening and then later passages of the text, in order, with
  * headings, lists or other blocks left out.
- * Any of `texts` may match: the whole text, or its opening paragraphs.
+ * Any of `texts` may match: the whole text, or its opening paragraphs, as plain text.
  */
 export function repeatsText(
 	description: string | undefined,
 	texts: (string | undefined)[]
 ): boolean {
 	if (!description) return false;
-	const cut = ELLIPSIS.test(description);
-	const said = words(description);
+	const long = description.length > MAX_DESCRIPTION;
+	const cut = long || ELLIPSIS.test(description);
+	const said = words(long ? description.slice(0, MAX_DESCRIPTION) : description);
 	if (!said.length) return false;
 	return texts.some((text) => {
-		const body = words(text ?? '');
-		return prefix(said, body, cut) || (said.length >= LONG && excerpt(said, body));
+		// Already plain text. Only its start can be repeated: what is read is bounded.
+		const read = Math.max(2000, description.length * BODY_PER_CHAR);
+		const whole = (text ?? '').length <= read;
+		const body = plainWords(whole ? (text ?? '') : text!.slice(0, read));
+		return prefix(said, body, cut, whole) || (said.length >= LONG && excerpt(said, body));
 	});
 }
 
 /** The description is the text's first words; its last may be cut short. */
-function prefix(said: string[], body: string[], cut: boolean) {
+function prefix(said: string[], body: string[], cut: boolean, whole: boolean) {
 	if (said.length > body.length) return false;
 	const last = said.length - 1;
 	for (let i = 0; i < last; i++) if (said[i] !== body[i]) return false;
-	if (said[last] === body[last]) return said.length === body.length || cut || last + 1 >= MIN_WORDS;
+	if (said[last] === body[last])
+		return (whole && said.length === body.length) || cut || last + 1 >= MIN_WORDS;
 	// Cut short mid-word: with an ellipsis, or at a length, once enough words agree.
 	return body[last].startsWith(said[last]) && (cut || last + 1 >= MIN_WORDS);
 }

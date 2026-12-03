@@ -89,4 +89,32 @@ describe('a description that repeats the text', () => {
 		expect(repeatsText('…', ['Text'])).toBe(false);
 		expect(repeatsText('A description', [undefined, ''])).toBe(false);
 	});
+
+	it('is quick on any text, however its brackets are left open', () => {
+		const code = parseArticleText('```haskell\n' + 'x <- getLine\n'.repeat(8000) + '```');
+		const cases: [string, string[]][] = [
+			['a description of a few words, long enough', ['<'.repeat(100_000)]],
+			['a description of a few words, long enough', ['['.repeat(100_000)]],
+			['a b a b a b a b x', ['a < b '.repeat(30_000)]],
+			[
+				'a long description with words that do not match the code at all here',
+				[lead(code), plainText(code)]
+			],
+			['<'.repeat(5000) + '[a]('.repeat(5000), ['x < y '.repeat(30_000)]]
+		];
+		for (const [description, texts] of cases) {
+			const start = performance.now();
+			repeatsText(description, texts);
+			expect(performance.now() - start).toBeLessThan(100);
+		}
+		const start = performance.now();
+		words('<'.repeat(100_000) + '[x]('.repeat(25_000));
+		expect(performance.now() - start).toBeLessThan(100);
+	});
+
+	it('does not take the start of a long text for all of it', () => {
+		const text = 'word '.repeat(5000);
+		expect(repeatsText('word word', [text])).toBe(false);
+		expect(repeatsText('word word', ['word word'])).toBe(true);
+	});
 });
