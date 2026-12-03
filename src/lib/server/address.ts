@@ -1,6 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { DOCUMENT_COLLECTION as DOCUMENT, documentPublication } from '@atmo-dev/kit/articles-data';
-import { postPath } from '../site.js';
+import { MOVED, postPath } from '../site.js';
 import { getIndexed } from './contrail/records.js';
 import { loadActor } from './repo.js';
 
@@ -31,11 +31,16 @@ export function onlyAt(url: Pick<URL, 'pathname' | 'search'>, path: string): voi
 export async function formerAddress(
 	params: { actor: string; rkey: string },
 	url: Pick<URL, 'search'>,
-	below = ''
+	below = '',
+	/** For the page itself: see `MOVED`. Nothing below it ever redirected the other way. */
+	{ mark = false } = {}
 ): Promise<string> {
 	const actor = await loadActor(params.actor);
 	const record = (await getIndexed(actor.did, DOCUMENT, params.rkey))?.value;
 	const publication = documentPublication(actor.did, record);
 	if (!publication) error(404, 'Not found');
-	return `${postPath(actor.did, { publication, rkey: params.rkey })}${below}${url.search}`;
+	const query = new URLSearchParams(url.search);
+	if (mark) query.set(MOVED, '1');
+	const search = query.size ? `?${query}` : '';
+	return `${postPath(actor.did, { publication, rkey: params.rkey })}${below}${search}`;
 }

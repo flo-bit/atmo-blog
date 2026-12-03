@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Avatar, Button, Icon, PaletteApply } from '@atmo-dev/kit';
 	import { ArticleView, PublicationIcon, imageCid, publicationPath } from '@atmo-dev/kit/articles';
@@ -12,7 +12,7 @@
 	import ReportModal from '#lib/components/ReportModal.svelte';
 	import StandardBody from '#lib/components/StandardBody.svelte';
 	import { evaluateModeration } from '#lib/moderation.js';
-	import { hostOf, imageUrl, postPath, profilePath } from '#lib/site.js';
+	import { MOVED, hostOf, imageUrl, postPath, profilePath } from '#lib/site.js';
 	import { COVER_SIZES, blobImage, firstImage } from '#lib/sized.js';
 	import { announce, canComment, comment, composer, share } from '#lib/ui.svelte.js';
 
@@ -44,6 +44,14 @@
 	let problem = $derived.by(() => (void article.rkey, ''));
 	let revealed = $derived.by(() => (void article.rkey, false));
 	let reporting = $derived.by(() => (void article.rkey, false));
+	// Arrived from the former short address: the mark has done its work once the page is here.
+	afterNavigate(() => {
+		if (!page.url.searchParams.has(MOVED)) return;
+		const clean = new URL(page.url.href);
+		clean.searchParams.delete(MOVED);
+		replaceState(clean, page.state);
+	});
+
 	let hasMath = $derived(Object.keys(data.math).length > 0);
 
 	// The Bluesky post was deleted: no comments, and its author may post again.
@@ -239,6 +247,6 @@
 	{/if}
 </div>
 
-<ReportModal bind:open={reporting} subjectUrl={page.url.href} kind="post" />
+<ReportModal bind:open={reporting} subjectUrl={data.canonical ?? page.url.href} kind="post" />
 
 {#if hasMath}<MathStyles />{/if}

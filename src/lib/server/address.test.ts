@@ -61,6 +61,14 @@ describe('the former short address', () => {
 		expect(await formerAddress(params, at('/x?v=2'), '/og.png')).toBe(`${path}/og.png?v=2`);
 	});
 
+	it('can mark the arrival, beside what was asked', async () => {
+		const params = { actor: 'alice.test', rkey: 'post' };
+		expect(await formerAddress(params, at('/x'), '', { mark: true })).toBe(`${path}?moved=1`);
+		expect(await formerAddress(params, at('/x?share=1'), '', { mark: true })).toBe(
+			`${path}?share=1&moved=1`
+		);
+	});
+
 	it('is not found when the post is gone, or names no publication of its author', async () => {
 		vi.mocked(getIndexed).mockResolvedValueOnce(undefined as never);
 		await expect(formerAddress({ actor: did, rkey: 'post' }, at('/x'))).rejects.toMatchObject({

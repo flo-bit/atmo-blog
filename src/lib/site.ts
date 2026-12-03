@@ -50,6 +50,15 @@ export const profilePath = (actor: string) => `/profile/${actor}`;
  * of a post written here give them (`url` + `path`). Bluesky and other readers compare that as a
  * string to tell that the page is the record's, so it names the DID, never a handle.
  */
+/**
+ * Marks an arrival from a post's former short address (`?moved=1`). Until this release the
+ * address below the publication answered with a permanent redirect to the short one, and
+ * browsers keep such an answer for good. Sent back to that exact address they would go round
+ * in a circle, so the former address leads to it with this mark: an address no browser can
+ * have kept an answer for. The page takes the mark out of the address bar once it is shown.
+ */
+export const MOVED = 'moved';
+
 export const postPath = (did: string, post: { publication: string; rkey: string }) =>
 	`${publicationPath(did, post.publication)}${documentPath(post.rkey)}`;
 
