@@ -382,6 +382,8 @@ deploys it (Cloudflare Workers Builds: `pnpm run build`, then `npx wrangler depl
   the request lock is per isolate; read the OAuth package's notes on multiple workers.
 - R2 `atmo-blog-og-images` (`OG_IMAGES`), with the lifecycle rules in
   `scripts/og-cache-lifecycle.json`.
+- Rate limiting `API_LIMIT` (namespace `1003`), for the public API. Namespaces are shared by the
+  account's Workers: `1001` and `1002` are other apps'.
 - `ORIGIN` is a plain variable. It is the OAuth client's identity: changing it signs everyone
   out.
 
