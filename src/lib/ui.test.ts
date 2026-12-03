@@ -11,7 +11,13 @@ import { announce, canComment, comment, composer, postUrl, share } from './ui.sv
 
 const did = 'did:plc:abc';
 const cover = 'bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy';
-const post = { rkey: '3kdoc', title: 'A post & its title', description: 'About it', cover };
+const post = {
+	rkey: '3kdoc',
+	publication: '3kblog',
+	title: 'A post & its title',
+	description: 'About it',
+	cover
+};
 const announcement = {
 	title: post.title,
 	bskyPost: 'at://did:plc:abc/app.bsky.feed.post/3kannouncement',
@@ -22,9 +28,9 @@ const card = {
 	rkey: post.rkey,
 	title: post.title,
 	description: 'About it',
-	url: `https://atmo.blog/profile/${did}/article/${post.rkey}`,
+	url: `https://atmo.blog/profile/${did}/publication/3kblog/article/${post.rkey}`,
 	// The post's link preview, which is what the posted card gets.
-	image: `/profile/${did}/article/${post.rkey}/og.png`
+	image: `/profile/${did}/publication/3kblog/article/${post.rkey}/og.png`
 };
 
 beforeEach(() => {
@@ -68,6 +74,7 @@ describe('sharing', () => {
 	it('shares an external post’s original URL rather than an unreadable local article', () => {
 		const external = {
 			rkey: post.rkey,
+			publication: '3kblog',
 			title: post.title,
 			url: 'https://example.com/blog/hello?part=1&lang=en'
 		};

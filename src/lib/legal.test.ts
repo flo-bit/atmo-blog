@@ -46,9 +46,15 @@ describe('legal pages and data label', () => {
 			label: REPORT_EMAIL,
 			href: `mailto:${REPORT_EMAIL}`
 		});
-		const href = reportEmailHref('https://atmo.blog/profile/alice/article/1', 'Spam post', 'post');
+		const href = reportEmailHref(
+			'https://atmo.blog/profile/did:plc:alice/publication/blog/article/1',
+			'Spam post',
+			'post'
+		);
 		expect(href).toMatch(/^mailto:reports@atmo\.social\?/);
 		expect(href).toContain('Spam%20post');
-		expect(href).toContain(encodeURIComponent('https://atmo.blog/profile/alice/article/1'));
+		expect(href).toContain(
+			encodeURIComponent('https://atmo.blog/profile/did:plc:alice/publication/blog/article/1')
+		);
 	});
 });

@@ -45,12 +45,17 @@ export function embedsFor(bars: Bars = { chrome: 0, top: 0 }): readonly LinkEmbe
 
 const makeEmbeds = (bars: Bars): readonly LinkEmbedDefinition[] => [
 	tileEmbed(bars),
-	articleLinkEmbed({
-		loadArticle: (actor, rkey) => loadLinkedArticle({ actor, rkey }),
-		// Also links copied from the address bar while developing.
-		origins: dev ? [SITE_URL, `http://127.0.0.1:${DEV_PORT}`] : [SITE_URL],
-		local: true
-	}),
+	{
+		// Matches a post's address and its former short one (Kit's `parseArticleLink`).
+		...articleLinkEmbed({
+			loadArticle: (actor, rkey) => loadLinkedArticle({ actor, rkey }),
+			// Also links copied from the address bar while developing.
+			origins: dev ? [SITE_URL, `http://127.0.0.1:${DEV_PORT}`] : [SITE_URL],
+			local: true
+		}),
+		// The app's card: it links to the post's one address, which Kit's does not know.
+		load: () => import('./components/ArticleLinkEmbed.svelte')
+	},
 	eventLinkEmbed({
 		loadEvent: async (actor, rkey) => {
 			const event = await loadEvent({ actor, rkey });

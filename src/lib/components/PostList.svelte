@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { Icon, IconButton } from '@atmo-dev/kit';
-	import { ArticleCard, articlePath, documentUri } from '@atmo-dev/kit/articles';
+	import { ArticleCard, documentUri } from '@atmo-dev/kit/articles';
 	import { MessageCircle, Share } from '@sketchyicons/svelte';
 	import { opensElsewhere, type ListedPost } from '../inline.js';
 	import { evaluateModeration } from '../moderation.js';
-	import { imageUrl } from '../site.js';
+	import { imageUrl, postPath } from '../site.js';
 	import { comment, share } from '../ui.svelte.js';
 	import RecommendButton from './RecommendButton.svelte';
 
@@ -37,7 +37,7 @@
 				{/if}
 				<ArticleCard
 					article={post}
-					href={(opensElsewhere(post) && post.url) || articlePath(handle, post.rkey)}
+					href={(opensElsewhere(post) && post.url) || postPath(did, post)}
 					external={opensElsewhere(post)}
 					cover={moderation.action === 'allow' && post.cover
 						? imageUrl(did, post.cover, 'thumbnail')

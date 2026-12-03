@@ -48,6 +48,9 @@ export const handle: AtprotoAuth['handle'] = async (input) => {
 		headers.set('cache-control', 'private, no-store');
 	} else if (isHtml && !headers.has('cache-control')) {
 		headers.set('cache-control', 'public, max-age=0, must-revalidate');
+	} else if (response.status === 308 && !headers.has('cache-control')) {
+		// Browsers keep a permanent redirect for good otherwise, and a handle can change hands.
+		headers.set('cache-control', 'public, max-age=3600');
 	}
 
 	if (isHtml) appendVary(headers, 'Cookie');

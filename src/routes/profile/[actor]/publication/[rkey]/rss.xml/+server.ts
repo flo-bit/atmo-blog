@@ -1,8 +1,9 @@
 import { error } from '@sveltejs/kit';
-import { articlePath, publicationPath } from '@atmo-dev/kit/articles-data';
+import { publicationPath } from '@atmo-dev/kit/articles-data';
 import { evaluateModeration } from '#lib/moderation.js';
 import { buildPublicationRss } from '#lib/server/feeds.js';
 import { getAnyPublication, loadActor, loadProfile, publicationPosts } from '#lib/server/repo.js';
+import { postPath } from '#lib/site.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, url }) => {
@@ -32,7 +33,7 @@ export const GET: RequestHandler = async ({ params, url }) => {
 		items: posts
 			.filter((post) => evaluateModeration(post.labels).action !== 'hide')
 			.map((post) => {
-				const link = post.url ?? `${origin}${articlePath(actor.handle, post.rkey)}`;
+				const link = post.url ?? `${origin}${postPath(actor.did, post)}`;
 				return {
 					title: post.title,
 					link,

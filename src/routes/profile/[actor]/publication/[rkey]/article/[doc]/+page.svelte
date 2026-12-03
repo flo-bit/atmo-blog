@@ -2,13 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Avatar, Button, Icon, PaletteApply } from '@atmo-dev/kit';
-	import {
-		ArticleView,
-		PublicationIcon,
-		articlePath,
-		imageCid,
-		publicationPath
-	} from '@atmo-dev/kit/articles';
+	import { ArticleView, PublicationIcon, imageCid, publicationPath } from '@atmo-dev/kit/articles';
 	import { Share } from '@sketchyicons/svelte';
 	import { deleteArticle } from '#lib/blog.remote.js';
 	import Comments from '#lib/components/Comments.svelte';
@@ -17,7 +11,7 @@
 	import ReportModal from '#lib/components/ReportModal.svelte';
 	import StandardBody from '#lib/components/StandardBody.svelte';
 	import { evaluateModeration } from '#lib/moderation.js';
-	import { hostOf, imageUrl, profilePath } from '#lib/site.js';
+	import { hostOf, imageUrl, postPath, profilePath } from '#lib/site.js';
 	import { COVER_SIZES, blobImage, firstImage } from '#lib/sized.js';
 	import { announce, canComment, comment, composer, share } from '#lib/ui.svelte.js';
 
@@ -165,10 +159,8 @@
 						rel="noopener noreferrer">Read on {site} ↗</Button
 					>
 				{:else if data.owner}
-					<Button
-						variant="secondary"
-						size="sm"
-						href="{articlePath(profile.handle, article.rkey)}/edit">Edit</Button
+					<Button variant="secondary" size="sm" href="{postPath(profile.did, article)}/edit"
+						>Edit</Button
 					>
 					<Button variant="ghost" size="sm" loading={deleting} onclick={remove}>Delete</Button>
 				{/if}

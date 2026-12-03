@@ -71,7 +71,8 @@ describe('sitemap', () => {
 		const response = await GET({ url: new URL('https://atmo.blog/sitemap.xml') } as never);
 		const xml = await response.text();
 		expect(xml).toContain(`/profile/${did('normal')}/publication/blog`);
-		expect(xml).toContain(`/profile/${did('normal')}/article/post`);
+		expect(xml).toContain(`/profile/${did('normal')}/publication/blog/article/post<`);
+		expect(xml).not.toContain(`/profile/${did('normal')}/article/`);
 		expect(xml).not.toContain(did('pds'));
 		expect(xml).not.toContain(did('handle'));
 	});

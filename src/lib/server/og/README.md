@@ -1,6 +1,6 @@
 # Link preview cards
 
-Posts written here get a generated card at `/profile/[actor]/article/[rkey]/og.png`: title,
+Posts written here get a generated card at `/profile/[did]/publication/[rkey]/article/[doc]/og.png`: title,
 publication and author, with the cover beside them when the post has one. Authors don't choose
 anything. Every other page, and a post made elsewhere without a cover, uses `static/og.png`.
 
@@ -19,7 +19,10 @@ What differs here:
 
 ## Request flow
 
-1. Resolve the actor, read the post and its publication from the index, and the author's name.
+1. Resolve the actor and read the post from the index. Any other spelling of the address (a
+   handle, the former short one) is redirected to the one address before anything is read from
+   storage or rendered, so a card is cached and budgeted once. Then its publication and the
+   author's name.
 2. A matching ETag returns 304. HEAD never renders.
 3. Read the PNG from the edge cache, then R2.
 4. On a miss, bulk crawlers get `static/og.png`. Other clients claim a global quota slot and a

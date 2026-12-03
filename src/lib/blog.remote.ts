@@ -10,7 +10,6 @@ import {
 	DOCUMENT_COLLECTION as DOCUMENT,
 	PUBLICATION_COLLECTION as PUBLICATION,
 	accentColors,
-	articlePath,
 	articleRecord,
 	articleSummary,
 	baseColors,
@@ -54,7 +53,8 @@ import {
 	SETTINGS,
 	SETTINGS_WRITE,
 	SITE_URL,
-	SUBSCRIPTION
+	SUBSCRIPTION,
+	postPath
 } from './site.js';
 
 const rkey = v.pipe(v.string(), v.regex(RKEY));
@@ -470,15 +470,17 @@ export const announceArticle = command(v.object({ rkey, ...post }), async (input
 		thumbSources(locals.client, fetch, {
 			did,
 			rkey: input.rkey,
+			publication: article.publication,
 			// The cover is already in this account; the card can reuse it.
 			cover: isImageBlob(existing.coverImage) ? existing.coverImage : undefined
 		})
 	);
+	const address = `${SITE_URL}${postPath(did, article)}`;
 	const { uri, cid } = await createPost(input, {
 		embed: {
 			$type: 'app.bsky.embed.external',
 			external: {
-				uri: `${SITE_URL}${articlePath(did, input.rkey)}`,
+				uri: address,
 				title: article.title,
 				description: article.description ?? '',
 				...(thumb ? { thumb } : {})
@@ -536,15 +538,17 @@ export const postToBluesky = command(
 				thumbSources(locals.client, fetch, {
 					did: author.did,
 					rkey: shared.rkey,
+					publication: shared.publication,
 					// A post made elsewhere has no card here, only its cover.
 					card: !publication.url,
 					coverCid: shared.cover
 				})
 			);
+			const address = shared.url ?? `${SITE_URL}${postPath(author.did, shared)}`;
 			embed = {
 				$type: 'app.bsky.embed.external',
 				external: {
-					uri: shared.url ?? `${SITE_URL}${articlePath(author.did, shared.rkey)}`,
+					uri: address,
 					title: shared.title,
 					description: shared.description ?? '',
 					...(thumb ? { thumb } : {})

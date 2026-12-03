@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { ArticleCard, articlePath } from '@atmo-dev/kit/articles';
+	import { ArticleCard } from '@atmo-dev/kit/articles';
 	import { opensElsewhere, type ListedPost } from '../inline.js';
-	import { imageUrl } from '../site.js';
+	import { imageUrl, postPath } from '../site.js';
 
 	let {
 		posts
@@ -11,11 +11,11 @@
 </script>
 
 <ul class="divide-y divide-base-200 dark:divide-base-800">
-	{#each posts as { uri, did, handle, post, publication } (uri)}
+	{#each posts as { uri, did, post, publication } (uri)}
 		<li class="py-7 first:pt-0">
 			<ArticleCard
 				article={post}
-				href={(opensElsewhere(post) && post.url) || articlePath(handle, post.rkey)}
+				href={(opensElsewhere(post) && post.url) || postPath(did, post)}
 				external={opensElsewhere(post)}
 				cover={post.cover ? imageUrl(did, post.cover, 'thumbnail') : undefined}
 				layout="row"

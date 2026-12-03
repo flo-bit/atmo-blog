@@ -11,7 +11,9 @@ function setup() {
 		env: { DB: database.db, OG_IMAGES: bucket },
 		key: 'og/v3/image.png',
 		etag: 'W/"v3-image"',
-		request: new Request('https://atmo.test/profile/alice.test/article/post/og.png'),
+		request: new Request(
+			'https://atmo.test/profile/did:plc:alice/publication/blog/article/post/og.png'
+		),
 		render: vi.fn(async () => tinyPng.slice(0)),
 		fallback: vi.fn(async () => new Response('static', { headers: { 'X-OG-Fallback': '1' } }))
 	};

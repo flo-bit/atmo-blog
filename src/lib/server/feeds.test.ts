@@ -17,8 +17,8 @@ describe('RSS and sitemap XML builders', () => {
 			items: [
 				{
 					title: 'Post #1 & more',
-					link: 'https://atmo.blog/profile/alice.test/article/1',
-					guid: 'https://atmo.blog/profile/alice.test/article/1',
+					link: 'https://atmo.blog/profile/did:plc:alice/publication/blog/article/1',
+					guid: 'https://atmo.blog/profile/did:plc:alice/publication/blog/article/1',
 					publishedAt: '2026-11-20T12:00:00.000Z',
 					description: 'Summary',
 					author: 'Alice (@alice.test)'
@@ -37,8 +37,14 @@ describe('RSS and sitemap XML builders', () => {
 	it('builds a sitemap skipping invalid lastmod timestamps', () => {
 		const xml = buildSitemapXml([
 			{ loc: 'https://atmo.blog/' },
-			{ loc: 'https://atmo.blog/profile/did:plc:a/article/1', lastmod: '2026-11-21T00:00:00Z' },
-			{ loc: 'https://atmo.blog/profile/did:plc:a/article/2', lastmod: 'not-a-date' }
+			{
+				loc: 'https://atmo.blog/profile/did:plc:a/publication/blog/article/1',
+				lastmod: '2026-11-21T00:00:00Z'
+			},
+			{
+				loc: 'https://atmo.blog/profile/did:plc:a/publication/blog/article/2',
+				lastmod: 'not-a-date'
+			}
 		]);
 		expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
 		expect(xml).toContain('<lastmod>2026-11-21T00:00:00.000Z</lastmod>');

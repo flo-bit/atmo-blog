@@ -169,7 +169,7 @@
 			</section>
 		{:else}
 			{#if data.owner && !publication.url}
-				<Drafts did={profile.did} handle={profile.handle} publication={publication.rkey} />
+				<Drafts did={profile.did} publication={publication.rkey} />
 			{/if}
 			{#if posts.length}
 				<PostList

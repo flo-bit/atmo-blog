@@ -1,8 +1,8 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { articlePath, type ArticleSummary } from '@atmo-dev/kit/articles-data';
+import type { ArticleSummary } from '@atmo-dev/kit/articles-data';
 import { socialPostUrl, type PostData } from '@atmo-dev/kit/social';
-import { SITE_URL, imageUrl } from './site.js';
+import { SITE_URL, imageUrl, postPath } from './site.js';
 
 export const ui = $state({ login: false, createPublication: false });
 
@@ -13,7 +13,10 @@ export function newPost(publication?: string) {
 	else void goto(`/write/new${publication ? `?publication=${publication}` : ''}`);
 }
 
-type Shared = Pick<ArticleSummary, 'rkey' | 'url' | 'title' | 'description' | 'cover'>;
+type Shared = Pick<
+	ArticleSummary,
+	'rkey' | 'publication' | 'url' | 'title' | 'description' | 'cover'
+>;
 
 /** A Bluesky post being written about a blog post, or as a comment on one. */
 export const composer = $state<{
@@ -46,19 +49,22 @@ export const composer = $state<{
 }>({ open: false, kind: 'share', session: 0, posted: 0, comments: {} });
 
 /** Where a post is read: on its own site when it was made elsewhere. */
-export const postUrl = (did: string, post: Pick<ArticleSummary, 'rkey' | 'url'>) =>
-	post.url ?? `${SITE_URL}${articlePath(did, post.rkey)}`;
+export const postUrl = (did: string, post: Pick<ArticleSummary, 'rkey' | 'publication' | 'url'>) =>
+	post.url ?? `${SITE_URL}${postPath(did, post)}`;
 
 /**
  * The image the posted card gets: a post's own link preview, or for one made elsewhere its cover
  * (see `thumbSources` in blog.remote.ts).
  */
-export const cardImage = (did: string, post: Pick<ArticleSummary, 'rkey' | 'url' | 'cover'>) =>
+export const cardImage = (
+	did: string,
+	post: Pick<ArticleSummary, 'rkey' | 'publication' | 'url' | 'cover'>
+) =>
 	post.url
 		? post.cover
 			? imageUrl(did, post.cover, 'thumbnail')
 			: undefined
-		: `${articlePath(did, post.rkey)}/og.png`;
+		: `${postPath(did, post)}/og.png`;
 
 const card = (did: string, post: Shared) => ({
 	did,

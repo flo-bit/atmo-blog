@@ -54,7 +54,7 @@
 					<Button class="mt-4" onclick={() => (revealed = true)}>Show blogs</Button>
 				</section>
 			{:else}
-				{#if data.owner}<Drafts did={profile.did} handle={profile.handle} />{/if}
+				{#if data.owner}<Drafts did={profile.did} />{/if}
 
 				{#if publications.length}
 					<h2 class="text-sm font-medium text-base-500">Blogs</h2>

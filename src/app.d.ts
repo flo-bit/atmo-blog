@@ -16,6 +16,8 @@ declare global {
 			ogType?: 'website' | 'article';
 			/** The image of the page's link preview; the site's own without it. */
 			ogImage?: string;
+			/** The page's one address, for `og:url` and the canonical link. */
+			canonical?: string;
 			/** Accessible alt text for the page's Open Graph image. */
 			ogImageAlt?: string;
 			atTags?: AtTagMetadata;

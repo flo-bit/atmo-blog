@@ -40,7 +40,7 @@ describe('hooks.server security and caching headers', () => {
 			{ path: '/discover', readHere: true },
 			{ path: '/settings' },
 			{ path: '/write/new' },
-			{ path: '/profile/alice/article/1/edit' },
+			{ path: '/profile/did:plc:alice/publication/blog/article/1/edit' },
 			{ path: '/', responseHeaders: { 'set-cookie': 'session=abc; Path=/' } }
 		]) {
 			const res = await run(opts);
@@ -55,6 +55,24 @@ describe('hooks.server security and caching headers', () => {
 		expect(res.status).toBe(308);
 		expect(res.headers.get('location')).toBe('https://atmo.blog/profile/alice/article/1?x=1');
 		expect(authHandle).not.toHaveBeenCalled();
+	});
+
+	it('lets a permanent redirect be kept for an hour, not for good, and not when signed in', async () => {
+		const redirect = (did?: string) => {
+			authHandle.mockResolvedValueOnce(
+				new Response(null, { status: 308, headers: { location: '/there' } })
+			);
+			const event = {
+				url: new URL('https://atmo.blog/profile/alice.test/article/1'),
+				locals: { did: did ?? null },
+				cookies: { get: () => undefined }
+			};
+			return handle({ event, resolve: vi.fn() } as never);
+		};
+		expect((await redirect()).headers.get('cache-control')).toBe('public, max-age=3600');
+		expect((await redirect('did:plc:alice')).headers.get('cache-control')).toBe(
+			'private, no-store'
+		);
 	});
 
 	it('preserves explicit Cache-Control on non-HTML public assets like RSS or OG images', async () => {

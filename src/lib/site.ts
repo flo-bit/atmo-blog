@@ -1,4 +1,4 @@
-import { ATMO_BLOG_ORIGIN } from '@atmo-dev/kit/articles-data';
+import { ATMO_BLOG_ORIGIN, documentPath, publicationPath } from '@atmo-dev/kit/articles-data';
 import { getCDNImageBlobUrl, type CDNPreset } from '@svelte-atproto/oauth/bsky';
 
 /** Records name this origin, wherever the app itself is running. */
@@ -44,6 +44,15 @@ export const AT_RECORD =
 	/^at:\/\/(did:[a-z]+:[A-Za-z0-9._:%-]+)\/([a-zA-Z0-9.-]+)\/([A-Za-z0-9._~:-]+)$/;
 
 export const profilePath = (actor: string) => `/profile/${actor}`;
+
+/**
+ * The one address of a post: its publication's address followed by its own path, as the records
+ * of a post written here give them (`url` + `path`). Bluesky and other readers compare that as a
+ * string to tell that the page is the record's, so it names the DID, never a handle.
+ */
+export const postPath = (did: string, post: { publication: string; rkey: string }) =>
+	`${publicationPath(did, post.publication)}${documentPath(post.rkey)}`;
+
 const SIZES = {
 	thumbnail: 'feed_thumbnail',
 	full: 'feed_fullsize',

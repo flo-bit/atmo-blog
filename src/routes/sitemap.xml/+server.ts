@@ -2,7 +2,6 @@ import { getDialect, type Database } from '@atmo-dev/contrail';
 import {
 	DOCUMENT_COLLECTION,
 	PUBLICATION_COLLECTION,
-	articlePath,
 	parseArticle,
 	parsePublication,
 	publicationPath,
@@ -14,7 +13,7 @@ import { queryIndex } from '#lib/server/contrail/records.js';
 import { index } from '#lib/server/contrail/runtime.js';
 import { cachedRead } from '#lib/server/edge-cache.js';
 import { buildSitemapXml, type SitemapEntry } from '#lib/server/feeds.js';
-import { SITE_URL } from '#lib/site.js';
+import { SITE_URL, postPath } from '#lib/site.js';
 import type { RequestHandler } from './$types';
 
 /** D1 binds at most 100 values in a statement. */
@@ -55,7 +54,7 @@ async function indexedEntries(origin: string): Promise<SitemapEntry[]> {
 			if (!article) continue;
 			if (shouldExcludeFromPublicFeeds(extractSelfLabels(record.value))) continue;
 			entries.push({
-				loc: `${origin}${articlePath(record.did, article.rkey)}`,
+				loc: `${origin}${postPath(record.did, article)}`,
 				lastmod: article.updatedAt ?? article.publishedAt
 			});
 		}
@@ -70,8 +69,9 @@ export const GET: RequestHandler = async ({ url }) => {
 		{ loc: `${origin}/discover` },
 		{ loc: `${origin}/data` }
 	];
+	// `2`: posts at their address below the publication.
 	// The static entries are served even if the index is unavailable; that answer is not kept.
-	const indexed = await cachedRead(`sitemap/${origin}`, 3600, () =>
+	const indexed = await cachedRead(`sitemap/2/${origin}`, 3600, () =>
 		indexedEntries(origin).catch((cause) => {
 			console.error('[sitemap] index read failed', cause);
 			return null;

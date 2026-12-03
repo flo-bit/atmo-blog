@@ -5,7 +5,6 @@
 	import {
 		ARTICLE_LIMITS,
 		ArticleEditor,
-		articlePath,
 		imageCid,
 		imageUrls,
 		parseArticleText,
@@ -24,7 +23,7 @@
 		type Draft
 	} from '../drafts.js';
 	import { uploadImage } from '../images.js';
-	import { imageUrl } from '../site.js';
+	import { imageUrl, postPath } from '../site.js';
 
 	// The kit's article editor with this app's drafts (kept in the browser) and publishing.
 	let {
@@ -201,9 +200,12 @@
 			});
 			await deleteDraft(initial.id).catch(() => {});
 			// A new post is offered to Bluesky next, which is what enables comments.
-			await goto(`${articlePath(handle, rkey)}${initial.rkey ? '' : '?share=1'}`, {
-				invalidateAll: true
-			});
+			await goto(
+				`${postPath(initial.did, { publication, rkey })}${initial.rkey ? '' : '?share=1'}`,
+				{
+					invalidateAll: true
+				}
+			);
 		} catch (error) {
 			const message = (error as { body?: { message?: string } })?.body?.message;
 			problem = message ?? (error instanceof Error ? error.message : 'Publishing failed.');
@@ -238,7 +240,9 @@
 		await writing;
 		await deleteDraft(initial.id).catch(() => {});
 		await goto(
-			initial.rkey ? articlePath(handle, initial.rkey) : publicationPath(handle, publication)
+			initial.rkey
+				? postPath(initial.did, { publication, rkey: initial.rkey })
+				: publicationPath(handle, publication)
 		);
 	}
 </script>

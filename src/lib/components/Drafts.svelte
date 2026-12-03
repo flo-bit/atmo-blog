@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { listDrafts, type Draft } from '../drafts.js';
-	import { articlePath } from '@atmo-dev/kit/articles-data';
+	import { postPath } from '../site.js';
 
 	let {
 		did,
-		handle,
 		publication
 	}: {
 		did: string;
-		handle: string;
 		/** Only drafts for this publication. */
 		publication?: string;
 	} = $props();
@@ -29,7 +27,7 @@
 				<li>
 					<a
 						href={draft.rkey
-							? `${articlePath(handle, draft.rkey)}/edit`
+							? `${postPath(did, { publication: draft.publication, rkey: draft.rkey })}/edit`
 							: `/write/${encodeURIComponent(draft.id)}`}
 						class="flex items-baseline justify-between gap-4 rounded-sm py-1.5 hover:text-accent-700 dark:hover:text-accent-300"
 					>

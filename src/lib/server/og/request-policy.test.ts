@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { canGenerateForRequest } from './request-policy';
 
 function request(userAgent: string) {
-	return new Request('https://atmo.test/profile/alice.test/article/post/og.png', {
-		headers: { 'User-Agent': userAgent }
-	});
+	return new Request(
+		'https://atmo.test/profile/did:plc:alice/publication/blog/article/post/og.png',
+		{
+			headers: { 'User-Agent': userAgent }
+		}
+	);
 }
 
 describe('OG generation request policy', () => {

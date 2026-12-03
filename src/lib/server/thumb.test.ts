@@ -37,9 +37,11 @@ describe('the image of a posted link card', () => {
 	it('is the post’s link preview, as a JPEG within Bluesky’s limit, even with a cover', async () => {
 		const { post, client: viewer } = client();
 		const fetch = vi.fn(async () => png());
-		const thumb = await chooseThumb(thumbSources(viewer, fetch, { did, rkey: 'rk', cover }));
+		const thumb = await chooseThumb(
+			thumbSources(viewer, fetch, { did, rkey: 'rk', publication: 'blog', cover })
+		);
 		expect(fetch).toHaveBeenCalledWith(
-			'/profile/did:plc:alice/article/rk/og.png',
+			'/profile/did:plc:alice/publication/blog/article/rk/og.png',
 			expect.anything()
 		);
 		expect(thumb?.mimeType).toBe('image/jpeg');
@@ -51,7 +53,7 @@ describe('the image of a posted link card', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const fetch = vi.fn(async () => new Response('busy', { status: 503 }));
 		const thumb = await chooseThumb(
-			thumbSources(client().client, fetch, { did, rkey: 'rk', cover })
+			thumbSources(client().client, fetch, { did, rkey: 'rk', publication: 'blog', cover })
 		);
 		expect(thumb).toBe(cover);
 		expect(error).toHaveBeenCalledWith('[thumb] link preview failed', expect.any(Error));
@@ -63,7 +65,7 @@ describe('the image of a posted link card', () => {
 		const sources = thumbSources(
 			client().client,
 			fetch,
-			{ did, rkey: 'rk', cover },
+			{ did, rkey: 'rk', publication: 'blog', cover },
 			{ retryMs: 0 }
 		);
 		expect(await chooseThumb(sources)).toBe(cover);
@@ -72,7 +74,12 @@ describe('the image of a posted link card', () => {
 
 	it('uses the static card when there is no cover', async () => {
 		const fetch = vi.fn(async () => png(true));
-		const sources = thumbSources(client().client, fetch, { did, rkey: 'rk' }, { retryMs: 0 });
+		const sources = thumbSources(
+			client().client,
+			fetch,
+			{ did, rkey: 'rk', publication: 'blog' },
+			{ retryMs: 0 }
+		);
 		expect((await chooseThumb(sources))?.ref.$link).toBe(
 			'bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy'
 		);
@@ -87,7 +94,7 @@ describe('the image of a posted link card', () => {
 			);
 		const fetch = vi.fn();
 		const thumb = await chooseThumb(
-			thumbSources(viewer, fetch, { did, rkey: 'rk', card: false, coverCid })
+			thumbSources(viewer, fetch, { did, rkey: 'rk', publication: 'blog', card: false, coverCid })
 		);
 		expect(fetch).not.toHaveBeenCalled();
 		expect(String(cdn.mock.calls[0][0])).toBe(
@@ -101,10 +108,15 @@ describe('the image of a posted link card', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 404 }));
 		const fetch = vi.fn(async () => png());
-		const sources = thumbSources(client(false).client, fetch, { did, rkey: 'rk', coverCid });
+		const sources = thumbSources(client(false).client, fetch, {
+			did,
+			rkey: 'rk',
+			publication: 'blog',
+			coverCid
+		});
 		expect(await chooseThumb(sources)).toBeUndefined();
 		expect(error).toHaveBeenCalledTimes(2);
-		expect(thumbSources(undefined, fetch, { did, rkey: 'rk' })).toEqual([]);
+		expect(thumbSources(undefined, fetch, { did, rkey: 'rk', publication: 'blog' })).toEqual([]);
 	}, 30000);
 });
 

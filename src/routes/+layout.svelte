@@ -37,11 +37,14 @@
 	let ogType = $derived(page.error ? 'website' : (page.data.ogType ?? 'website'));
 	let ogImage = $derived((!page.error && page.data.ogImage) || `${page.url.origin}/og.png`);
 	let ogImageAlt = $derived((!page.error && page.data.ogImageAlt) || title || SITE_NAME);
+	/** The address a page names as its own, where that has to be one exact string. */
+	let canonical = $derived(page.error ? undefined : page.data.canonical);
 	let own = $derived(viewer ? profilePath(viewer.handle) : undefined);
 	/** Reading a post: the page is the post's, and navigation steps back. */
-	let reading = $derived(page.route.id === '/profile/[actor]/article/[rkey]');
+	let reading = $derived(page.route.id === '/profile/[actor]/publication/[rkey]/article/[doc]');
 	let writing = $derived(
-		path.startsWith('/write/') || page.route.id === '/profile/[actor]/article/[rkey]/edit'
+		path.startsWith('/write/') ||
+			page.route.id === '/profile/[actor]/publication/[rkey]/article/[doc]/edit'
 	);
 
 	// While reading with a mouse, the sidebar stays away until the pointer comes near it. The
@@ -117,7 +120,8 @@
 	<meta property="og:type" content={ogType} />
 	<meta property="og:title" content={ogTitle} />
 	{#if description}<meta property="og:description" content={description} />{/if}
-	<meta property="og:url" content={`${page.url.origin}${path}`} />
+	<meta property="og:url" content={canonical ?? `${page.url.origin}${path}`} />
+	{#if canonical}<link rel="canonical" href={canonical} />{/if}
 	<meta property="og:image" content={ogImage} />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />

@@ -52,6 +52,8 @@ let storage: ReturnType<typeof testBucket>;
 const staticPng = readFileSync('static/og.png');
 function evt(
 	opts: {
+		/** The address asked for, without `/og.png`. */
+		path?: string;
 		ifNoneMatch?: string;
 		method?: string;
 		disabled?: boolean;
@@ -59,7 +61,9 @@ function evt(
 		userAgent?: string;
 	} = {}
 ) {
-	const url = new URL('https://atmo.test/profile/alice.test/article/rk-123/og.png');
+	const url = new URL(
+		`https://atmo.test${opts.path ?? `/profile/${did}/publication/blog/article/rk-123`}/og.png`
+	);
 	const request = new Request(url, {
 		method: opts.method ?? 'GET',
 		headers: {
@@ -82,7 +86,7 @@ function evt(
 		}
 	});
 	return {
-		params: { actor: 'alice.test', rkey: 'rk-123' },
+		params: { actor: url.pathname.split('/')[2], rkey: url.pathname.split('/')[4], doc: 'rk-123' },
 		url,
 		request,
 		fetch
@@ -230,6 +234,19 @@ describe('article OG route', () => {
 		expect(res.body).toBeNull();
 		expect(storage.objects.size).toBe(0);
 		expect(attempts()).toBe(0);
+	});
+
+	it.each([
+		['a handle', '/profile/alice.test/publication/blog/article/rk-123'],
+		['another publication', `/profile/${did}/publication/other/article/rk-123`]
+	])('sends %s to the one address, without rendering', async (_name, path) => {
+		const outcome = await (async () => GET(evt({ path })))().catch((cause: unknown) => cause);
+		expect(outcome).toMatchObject({
+			status: 308,
+			location: `/profile/${did}/publication/blog/article/rk-123/og.png`
+		});
+		expect(storage.objects.size).toBe(0);
+		expect(attempts() ?? 0).toBe(0);
 	});
 
 	it('404s a missing post, one without a publication, and one made elsewhere', async () => {

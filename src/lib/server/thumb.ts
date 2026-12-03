@@ -1,5 +1,5 @@
-import { articlePath, isBlobRef, type ArticleBlobRef } from '@atmo-dev/kit/articles-data';
-import { imageUrl } from '../site.js';
+import { isBlobRef, type ArticleBlobRef } from '@atmo-dev/kit/articles-data';
+import { imageUrl, postPath } from '../site.js';
 import { IMAGE_PLACEHOLDERS, withOgRenderer } from './og/takumi.js';
 import { loadThumbnail } from './og/thumbnail.js';
 
@@ -106,6 +106,7 @@ export function thumbSources(
 	post: {
 		did: string;
 		rkey: string;
+		publication: string;
 		/** Whether the post has a link preview of its own, i.e. it was written here. */
 		card?: boolean;
 		/** The cover as a blob in the viewer's own account. */
@@ -121,7 +122,7 @@ export function thumbSources(
 		sources.push({
 			name: 'link preview',
 			load: async () => {
-				const path = `${articlePath(post.did, post.rkey)}/og.png`;
+				const path = `${postPath(post.did, post)}/og.png`;
 				let card = await loadOgCard(fetch, path);
 				// The composer's preview may be drawing it right now, holding its lease.
 				if (card.fallback) {

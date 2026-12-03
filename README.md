@@ -95,18 +95,29 @@ pnpm build
 | `/profile/{actor}`                                                        | An account's blogs, or its only one             |
 | `/profile/{actor}/publication/{rkey}`                                     | A publication and all its posts                 |
 | `/profile/{actor}/publication/{rkey}/rss.xml`                             | The publication's RSS 2.0 feed                  |
-| `/profile/{actor}/article/{rkey}`                                         | A post; one made elsewhere, or a redirect to it |
-| `/profile/{actor}/article/{rkey}/edit`                                    | Editing a post (author only)                    |
-| `/profile/{actor}/article/{rkey}/og.png`                                  | The post's link preview card                    |
+| `/profile/{did}/publication/{rkey}/article/{rkey}`                        | A post; one made elsewhere, or a redirect to it |
+| `/profile/{did}/publication/{rkey}/article/{rkey}/edit`                   | Editing a post (author only)                    |
+| `/profile/{did}/publication/{rkey}/article/{rkey}/og.png`                 | The post's link preview card                    |
+| `/profile/{actor}/article/{rkey}`, with `/edit` and `/og.png`             | The former address: 308 to the post's address   |
 | `/publication/new`, `/profile/{actor}/publication/{rkey}/edit`            | Creating and editing a publication              |
 | `/write/new?publication={rkey}`, `/write/{draft}`                         | Writing a new post                              |
 | `/settings`                                                               | Reading here, and the author's say over it      |
 | `/data`, `/terms`, `/privacy`, `/imprint`                                 | Data summary and legal pages                    |
 | `/sitemap.xml`                                                            | Sitemap of public pages and native blogs/posts  |
-| `/profile/{actor}/publication/{rkey}/article/{rkey}`                      | Redirects to the post (its address on record)   |
 | `/.well-known/site.standard.publication/profile/{did}/publication/{rkey}` | Publication verification                        |
 
 `{actor}` is a handle or a DID.
+
+### A post's address
+
+A post has one address: its publication's `url` followed by its own `path`, as its records give
+them, so `https://atmo.blog/profile/{did}/publication/{rkey}/article/{rkey}` (`postPath` in
+`src/lib/site.ts`; Kit's `articlePath` builds the former short one and is not used). Bluesky
+compares exactly that string before it shows a link as an article, so the address names the
+DID. A request with a handle, with another publication's key, or for the former short address
+`/profile/{actor}/article/{rkey}` gets a 308 to it (`src/lib/server/address.ts`), query
+included, with `/edit` and `/og.png` kept; the former address is 404 once the post is gone.
+Publication and profile pages keep handles in their addresses.
 
 ## Discover
 
@@ -171,7 +182,7 @@ where it opens. It is shown on this site only when both sides allow it:
 
 The reader's choice is a cookie (`read-here`) in their browser, not a record. Signed-out
 visitors and crawlers therefore only ever get such a post where its author chose `all`;
-otherwise `/profile/{actor}/article/{rkey}` redirects to the post's own address.
+otherwise its address here redirects (307) to the post's own address.
 
 When a post is shown here:
 
